@@ -10,6 +10,8 @@ import { Category, Product } from '../src/models/index.js';
 import { memoryAuthStore } from '../test-support/auth-memory.js';
 import { memoryRestaurantStore } from '../test-support/restaurant-memory.js';
 import { memoryMenuStore } from '../test-support/menu-memory.js';
+import { memorySubscriptionStore } from '../test-support/subscription-memory.js';
+import { createSubscriptionService } from '../src/services/subscription.service.js';
 
 const jwtAccessSecret = randomBytes(32).toString('hex');
 const config = { nodeEnv: 'test', jwtAccessSecret };
@@ -28,7 +30,11 @@ async function fixture(run) {
   const restaurantA = await restaurantService.create(ownerA.user.id, { ...defaults, slug: 'cafe-a' });
   const restaurantA2 = await restaurantService.create(ownerA.user.id, { ...defaults, slug: 'cafe-a2' });
   const restaurantB = await restaurantService.create(ownerB.user.id, { ...defaults, slug: 'cafe-b' });
-  const server = createApp({ config, authService, restaurantService, menuService }).listen(0, '127.0.0.1');
+  const subscriptionStore = memorySubscriptionStore(restaurantStore.restaurants, store.categoryRecords, store.productRecords);
+  subscriptionStore.seedPaid(ownerA.user.id);
+  subscriptionStore.seedPaid(ownerB.user.id);
+  const subscriptionService = createSubscriptionService({ store: subscriptionStore });
+  const server = createApp({ config, authService, restaurantService, menuService, subscriptionService }).listen(0, '127.0.0.1');
   try {
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);

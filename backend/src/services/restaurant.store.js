@@ -11,9 +11,9 @@ const owned = ({ ownerId, id }) => ({ _id: id, ...ownerScope(ownerId) });
 
 export function createMongoRestaurantStore(model = Restaurant) {
   return {
-    create: data => {
+    create: (data, session) => {
       ownerScope(data.ownerId);
-      return model.create(data);
+      return session ? model.create([data], { session }).then(([created]) => created) : model.create(data);
     },
 
     async listOwned({ ownerId, page, limit, status }) {

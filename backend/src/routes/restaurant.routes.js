@@ -4,7 +4,7 @@ import { requireJson } from '../middleware/auth-validation.js';
 import { requireOwnedRestaurant } from '../middleware/restaurant-access.js';
 import { createRestaurantInput, listRestaurantInput, updateRestaurantInput } from '../middleware/restaurant-validation.js';
 
-export function createRestaurantRoutes({ authService, restaurantService }) {
+export function createRestaurantRoutes({ authService, restaurantService, subscriptionService }) {
   const router = Router();
 
   router.use((_req, res, next) => {
@@ -14,7 +14,12 @@ export function createRestaurantRoutes({ authService, restaurantService }) {
   router.use(requireAuth(authService), requireRoles('owner'));
 
   router.post('/', requireJson, async (req, res) => {
-    const restaurant = await restaurantService.create(req.auth.user.id, createRestaurantInput(req.body));
+    const input = createRestaurantInput(req.body);
+    const ownerId = req.auth.user.id;
+    const restaurant = await subscriptionService.withQuota(
+      { ownerId, resource: 'restaurants' },
+      session => restaurantService.create(ownerId, input, { session })
+    );
     res.status(201).json({ restaurant });
   });
 

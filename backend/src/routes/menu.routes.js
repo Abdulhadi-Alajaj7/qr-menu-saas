@@ -7,7 +7,7 @@ import {
   createProductInput, updateProductInput, listProductInput
 } from '../middleware/menu-validation.js';
 
-export function createMenuRoutes({ authService, restaurantService, menuService }) {
+export function createMenuRoutes({ authService, restaurantService, menuService, subscriptionService }) {
   const router = Router({ mergeParams: true });
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -16,7 +16,12 @@ export function createMenuRoutes({ authService, restaurantService, menuService }
   router.use(requireAuth(authService), requireRoles('owner'), requireOwnedRestaurant(restaurantService));
 
   router.post('/categories', requireJson, async (req, res) => {
-    res.status(201).json({ category: await menuService.createCategory(req.restaurant, createCategoryInput(req.body)) });
+    const input = createCategoryInput(req.body);
+    const category = await subscriptionService.withQuota(
+      { ownerId: req.auth.user.id, restaurantId: req.restaurant.id, resource: 'categories' },
+      session => menuService.createCategory(req.restaurant, input, { session })
+    );
+    res.status(201).json({ category });
   });
   router.get('/categories', async (req, res) => {
     res.json(await menuService.listCategories(req.restaurant, listCategoryInput(req.query)));
@@ -33,7 +38,12 @@ export function createMenuRoutes({ authService, restaurantService, menuService }
   });
 
   router.post('/products', requireJson, async (req, res) => {
-    res.status(201).json({ product: await menuService.createProduct(req.restaurant, createProductInput(req.body)) });
+    const input = createProductInput(req.body);
+    const product = await subscriptionService.withQuota(
+      { ownerId: req.auth.user.id, restaurantId: req.restaurant.id, resource: 'products' },
+      session => menuService.createProduct(req.restaurant, input, { session })
+    );
+    res.status(201).json({ product });
   });
   router.get('/products', async (req, res) => {
     res.json(await menuService.listProducts(req.restaurant, listProductInput(req.query)));

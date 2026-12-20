@@ -3,6 +3,8 @@ import { Restaurant } from './restaurant.model.js';
 import { Category } from './category.model.js';
 import { Product } from './product.model.js';
 import { RefreshSession } from './refresh-session.model.js';
+import { Subscription } from './subscription.model.js';
+import { MockPayment } from './mock-payment.model.js';
 
-export { User, Restaurant, Category, Product, RefreshSession };
-export const models = [User, Restaurant, Category, Product, RefreshSession];
+export { User, Restaurant, Category, Product, RefreshSession, Subscription, MockPayment };
+export const models = [User, Restaurant, Category, Product, RefreshSession, Subscription, MockPayment];

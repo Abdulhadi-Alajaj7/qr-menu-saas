@@ -34,7 +34,7 @@ Run `npm test` from `backend`. Tests cover HTTP responses, the readiness contrac
 - Category: restaurant reference, translated name, display order.
 - Product: restaurant and category references, translated name/description, price in integer minor currency units (e.g. 2500 for 25.00 TRY), availability and display order.
 
-Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings, subscriptions, media and remaining modules will be implemented in the next branches.
+Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; managed media, analytics and administrator modules are upcoming.
 
 Initial supported locales: Arabic, Turkish and English. Restaurants select their enabled languages. Currency is a three-letter code; validate the supported currency list and its minor units in the application layer.
 
@@ -102,7 +102,7 @@ Example creation body:
 - Owner identity is obtained from verified authentication, not the body/query. Read, update, count and archive queries all include the authenticated owner and unarchived condition. Foreign, missing and archived restaurant IDs return the same 404; invalid role returns 403. Concurrent updates use a version guard; 409 means refresh the restaurant and retry.
 - DELETE marks a restaurant inactive and archived; it does not erase data or permit slug reuse. Restore and permanent deletion are intentionally not exposed.
 - Reusable `requireOwnedRestaurant` middleware establishes restaurant context for future menu routes. Category/product repositories must also include the verified restaurant ID in their queries. Public menu routes must exclude archived and inactive restaurants.
-- Subscription limits, visual menu configuration, restaurant media and admin controls are planned for later branches.
+- Subscription limits and visual menu configuration are implemented separately; restaurant media and admin controls are upcoming.
 
 `npm test` exercises the HTTP routes, authorization with two distinct owners, request validation, concurrent update conflicts, schema constraints, and the actual query filters constructed by the repository. The default suite uses in-memory persistence substitutes. Optionally run `npm run verify:restaurants` in a configured non-production local environment to verify real Atlas queries with two disposable owners/restaurants and remove only those test records afterward. Look for `RESTAURANT VERIFICATION PASSED`.
 
@@ -154,9 +154,9 @@ Product creation example:
 - Optimistic version guards prevent concurrent edits from silently overwriting newer data. A 409 requires reload and retry.
 - A category can be temporarily inactive or permanently archived through the owner API. Archiving a category does **not** erase or archive its products. Owner product responses contain `categoryName` and `categoryStatus` (active/inactive/archived/missing); owners can identify and reassign products in archived categories. New category assignments must point to an unarchived category of the same restaurant. A simultaneous category archive cannot expose a cross-tenant product, and the public menu must always exclude products under archived or inactive categories.
 - Archived products cannot be edited or read via owner CRUD. No permanent delete or restore API exists in this phase.
-- Public menu publishing, theme settings, QR generation, image uploads and subscription quotas are later tasks. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
+- Public menu publishing, theme settings, QR generation and subscription quotas are implemented separately; managed image uploads are upcoming. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
 
-Default `npm test` covers route behavior using in-memory repositories, direct query-filter inspection, schema/update validation, cross-restaurant attacks and concurrent edits. Optional `npm run verify:menu` uses real Atlas in a configured development environment, creates a disposable owner and two restaurants, checks persistence and tenant isolation, then removes only the test records. Expect `MENU VERIFICATION PASSED`.
+Default `npm test` covers route behavior using in-memory repositories, direct query-filter inspection, schema/update validation, cross-restaurant attacks and concurrent edits. Optional `npm run verify:menu` uses real Atlas in a configured development environment, creates two disposable owners and restaurants, checks persistence and tenant isolation, then removes only the test records. Expect `MENU VERIFICATION PASSED`.
 
 ## Menu publishing, appearance and QR codes
 
@@ -201,6 +201,45 @@ GET /api/v1/public/menus/:slug?lang=tr
 
 The menu returns a public restaurant profile, selected locale, appearance settings, and ordered active categories containing visible products. Draft, inactive, archived and unknown restaurants all return 404. Archived categories/products are always excluded; unavailable products are hidden unless the owner enables their display. Empty categories are omitted. Price, description and product image values are null when the respective display setting is off. Only public fields are selected/serialized; owner identity, credentials and internal data do not appear. Each category and product query includes restaurant scope, and products must reference a visible category of that same restaurant.
 
-If the requested supported language is not enabled, the restaurant's default language is used. Missing translations fall back to the default, then the first available supported translation. Unsupported or repeated language parameters return 400. Publication is idempotent; temporarily disabling a restaurant hides the menu, and activating it again restores prior publication status unless the owner unpublished it. The published menu reflects current saved edits without copying a separate snapshot. No shared caching is used, and a public per-IP rate limit is applied. Public response size is bounded at 100 active categories and 2000 visible products; larger menus return 409 instead of silently truncating. Subscription quotas will be added separately.
+If the requested supported language is not enabled, the restaurant's default language is used. Missing translations fall back to the default, then the first available supported translation. Unsupported or repeated language parameters return 400. Publication is idempotent; temporarily disabling a restaurant hides the menu, and activating it again restores prior publication status unless the owner unpublished it. The published menu reflects current saved edits without copying a separate snapshot. No shared caching is used, and a public per-IP rate limit is applied. Public response size is bounded at 100 active categories and 2000 visible products; larger menus return 409 instead of silently truncating. Subscription quotas are applied separately at owner resource creation.
 
 In a configured development environment, `npm run verify:publishing` optionally verifies actual Atlas persistence with one disposable owner/restaurant and menu, checks publication, localization, public privacy, decodes the PNG to confirm the exact URL and verifies unpublish. It removes only disposable records afterward. Expect `PUBLISHING VERIFICATION PASSED`. The normal automated tests cover the HTTP flows with in-memory repositories, real QR generation/decoding, tenant query filters and schema update validation.
+
+## Subscription plans and simulated billing
+
+The initial catalog is defined in `backend/src/config/plans.js`. These are provisional limits and **demo amounts only**, not approved commercial prices.
+
+| Plan | Restaurants per owner | Categories per restaurant | Products per restaurant | Demo monthly amount |
+| --- | ---: | ---: | ---: | ---: |
+| free | 1 | 5 | 20 | 0 TRY |
+| basic | 3 | 20 | 100 | 199 TRY |
+| pro | 10 | 100 | 1000 | 499 TRY |
+
+Subscriptions belong to the verified owner account. A new owner without a paid subscription has free entitlement. Counts exclude archived records, but inactive restaurants/categories and unavailable products still consume their respective limits. Products retained under archived categories continue to count until individually archived. Quotas are enforced when creating resources through the API; older over-limit resources are never deleted, and existing public menus remain available after downgrading. Owners can edit and archive existing resources, but cannot increase usage until below the current limits or upgraded. This customer-friendly grandfathering policy and all plan limits are provisional.
+
+Base: `/api/v1/subscriptions`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /plans | Public demo catalog and whether simulated checkout is enabled |
+| GET | /me | Owner subscription state, effective plan and restaurant count |
+| GET | /usage/:restaurantId | Owner-scoped category/product usage and limits |
+| POST | /mock-checkout | Simulated checkout for a paid plan (development only) |
+| POST | /cancel | JSON `{}`; mark end-of-period cancellation |
+
+Example simulated checkout request (Bearer token required):
+
+```json
+{
+  "planCode": "basic",
+  "idempotencyKey": "unique-checkout-request-001"
+}
+```
+
+The server determines the demo amount from the catalog. No card data, bank credentials, external payment API, or real charge is accepted. The response contains an explicitly simulated receipt. Every paid demo period lasts 30 days; same-plan renewal adds 30 days to an active period, while switching plans starts a new 30-day demo period immediately (no proration or refund). Idempotency keys are unique per owner, so a retry cannot activate or extend the subscription again. A reused key for a different plan returns 409. Cancellation preserves access to the paid plan through period end; mock billing has no automatic charges or renewal. Once the period ends the effective plan becomes free.
+
+`MOCK_PAYMENTS_ENABLED` defaults to true during development/test and false in production. Production startup refuses to enable simulated checkout; real activation must later use a verified payment provider or authorized platform admin process. Persisted mock receipts are demonstration records only. Do not deploy development database records into production.
+
+Quota-increasing writes and simulated payment changes are serialized per owner with a write to the unique Subscription record, then quota counts and resource creation/receipt update run in the same MongoDB transaction/session. This requires Atlas or another MongoDB replica set; standalone local MongoDB does not support the transaction path. There is no non-transactional bypass. Concurrent requests that exceed a quota return HTTP 409 with `PLAN_LIMIT_REACHED`. Subscription, user and business data remain tenant scoped; user input cannot set a payment amount or an owner ID.
+
+The regular `npm test` suite uses in-memory persistence substitutes, tests competing quota requests and idempotency, and verifies explicit session propagation into MongoDB repository calls. The optional `npm run verify:subscriptions` uses real Atlas, tests concurrent quota requests and mock checkout, and removes only its disposable owner and related records. Run in non-production with mock payments enabled. Expect `SUBSCRIPTION VERIFICATION PASSED`. All prior opt-in verification scripts also clean disposable subscription records.

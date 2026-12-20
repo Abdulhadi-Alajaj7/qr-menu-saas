@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp } from '../src/app.js';
 import { getConfig } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { User, RefreshSession, Restaurant } from '../src/models/index.js';
+import { User, RefreshSession, Restaurant, Subscription, MockPayment } from '../src/models/index.js';
 
 const unique = randomBytes(12).toString('hex');
 const emails = [`restaurant-check+${unique}-a@example.invalid`, `restaurant-check+${unique}-b@example.invalid`];
@@ -102,6 +102,8 @@ try {
         if (!disposable) continue;
         await Restaurant.deleteMany({ ownerId: disposable._id, slug: { $in: slugs } });
         await RefreshSession.deleteMany({ userId: disposable._id });
+        await MockPayment.deleteMany({ ownerId: disposable._id });
+        await Subscription.deleteOne({ ownerId: disposable._id });
         await User.deleteOne({ _id: disposable._id, email, name });
       }
       console.log('Disposable test records cleaned up');

@@ -32,7 +32,7 @@ export function createRestaurantService({ store = createMongoRestaurantStore(), 
   }
 
   return {
-    async create(ownerId, input) {
+    async create(ownerId, input, { session } = {}) {
       try {
         // Explicit allowlist provides a second boundary if called outside HTTP.
         const restaurant = await store.create({
@@ -47,7 +47,7 @@ export function createRestaurantService({ store = createMongoRestaurantStore(), 
           address: input.address ?? null,
           status: 'active',
           archivedAt: null
-        });
+        }, session);
         return serialized(restaurant);
       } catch (error) {
         if (error?.code === 11000) throw new ApiError(409, 'SLUG_IN_USE', 'Restaurant slug already exists');

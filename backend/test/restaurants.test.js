@@ -8,6 +8,8 @@ import { createMongoRestaurantStore } from '../src/services/restaurant.store.js'
 import { Restaurant } from '../src/models/restaurant.model.js';
 import { memoryAuthStore } from '../test-support/auth-memory.js';
 import { memoryRestaurantStore } from '../test-support/restaurant-memory.js';
+import { memorySubscriptionStore } from '../test-support/subscription-memory.js';
+import { createSubscriptionService } from '../src/services/subscription.service.js';
 
 const jwtAccessSecret = randomBytes(32).toString('hex');
 const config = { nodeEnv: 'test', jwtAccessSecret };
@@ -25,7 +27,11 @@ async function fixture(run) {
   const restaurantService = createRestaurantService({ store });
   const first = await authService.register({ name: 'Owner A', email: 'a@example.com', password });
   const second = await authService.register({ name: 'Owner B', email: 'b@example.com', password });
-  const server = createApp({ config, authService, restaurantService }).listen(0, '127.0.0.1');
+  const subscriptionStore = memorySubscriptionStore(store.restaurants);
+  subscriptionStore.seedPaid(first.user.id);
+  subscriptionStore.seedPaid(second.user.id);
+  const subscriptionService = createSubscriptionService({ store: subscriptionStore });
+  const server = createApp({ config, authService, restaurantService, subscriptionService }).listen(0, '127.0.0.1');
   try {
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);

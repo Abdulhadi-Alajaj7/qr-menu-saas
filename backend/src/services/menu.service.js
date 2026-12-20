@@ -71,14 +71,14 @@ function pick(data, keys) {
 }
 
 export function createMenuService({ store = createMongoMenuStore(), clock = Date.now } = {}) {
-  async function find(collection, type, restaurantId, id) {
+  async function find(collection, type, restaurantId, id, session) {
     if (typeof id !== 'string' || !ID.test(id)) throw notFound(type);
-    const item = await collection.find({ restaurantId, id: id.toLowerCase() });
+    const item = await collection.find({ restaurantId, id: id.toLowerCase(), session });
     if (!item) throw notFound(type);
     return item;
   }
 
-  const readCategory = (restaurantId, id) => find(store.categories, 'Category', restaurantId, id);
+  const readCategory = (restaurantId, id, session) => find(store.categories, 'Category', restaurantId, id, session);
   const readProduct = (restaurantId, id) => find(store.products, 'Product', restaurantId, id);
 
   async function update(collection, type, restaurantId, id, previous, patch) {
@@ -97,24 +97,24 @@ export function createMenuService({ store = createMongoMenuStore(), clock = Date
     }
   }
 
-  async function categoriesFor(restaurantId, products) {
+  async function categoriesFor(restaurantId, products, session) {
     const ids = [...new Set(products.map(product => String(product.categoryId)))];
     if (!ids.length) return new Map();
-    const categories = await store.findCategoryReferences({ restaurantId, ids });
+    const categories = await store.findCategoryReferences({ restaurantId, ids, session });
     return new Map(categories.map(category => [String(category._id), category]));
   }
 
-  async function oneProduct(restaurant, product) {
-    const categories = await categoriesFor(restaurant.id, [product]);
+  async function oneProduct(restaurant, product, session) {
+    const categories = await categoriesFor(restaurant.id, [product], session);
     return productDto(product, categories.get(String(product.categoryId)), restaurant.currency);
   }
 
   return {
-    async createCategory(restaurant, input) {
+    async createCategory(restaurant, input, { session } = {}) {
       const category = await store.categories.create(restaurant.id, {
         name: input.name,
         ...pick(input, ['sortOrder', 'isActive'])
-      });
+      }, session);
       return categoryDto(category);
     },
 
@@ -140,16 +140,16 @@ export function createMenuService({ store = createMongoMenuStore(), clock = Date
       await archive(store.categories, 'Category', restaurant.id, id);
     },
 
-    async createProduct(restaurant, input) {
+    async createProduct(restaurant, input, { session } = {}) {
       // A genuine category owned by this restaurant, never an arbitrary reference.
-      const category = await readCategory(restaurant.id, input.categoryId);
+      const category = await readCategory(restaurant.id, input.categoryId, session);
       const product = await store.products.create(restaurant.id, {
         categoryId: String(category._id),
         name: input.name,
         priceMinor: input.priceMinor,
         ...pick(input, ['description', 'imageUrl', 'sortOrder', 'isAvailable'])
-      });
-      return oneProduct(restaurant, product);
+      }, session);
+      return oneProduct(restaurant, product, session);
     },
 
     async listProducts(restaurant, query) {
