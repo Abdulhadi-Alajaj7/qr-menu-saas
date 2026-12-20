@@ -16,5 +16,15 @@ export function getConfig(env = process.env) {
     throw new Error('Invalid MONGODB_DB_NAME (use 1-63 letters, numbers, underscores or hyphens)');
   }
 
-  return { port, mongoUri, mongoDbName };
+  const nodeEnv = env.NODE_ENV ?? 'development';
+  if (!['development', 'test', 'production'].includes(nodeEnv)) {
+    throw new Error('Invalid NODE_ENV');
+  }
+
+  const jwtAccessSecret = env.JWT_ACCESS_SECRET?.trim();
+  if (!jwtAccessSecret || !/^[a-fA-F0-9]{64}$/.test(jwtAccessSecret)) {
+    throw new Error('Set JWT_ACCESS_SECRET to a randomly generated 64-character hex value in backend/.env');
+  }
+
+  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret };
 }
