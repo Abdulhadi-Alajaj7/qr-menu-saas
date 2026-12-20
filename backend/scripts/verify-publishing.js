@@ -6,7 +6,7 @@ import jsQR from 'jsqr';
 import { createApp } from '../src/app.js';
 import { getConfig } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { User, RefreshSession, Restaurant, Category, Product, Subscription, MockPayment } from '../src/models/index.js';
+import { User, RefreshSession, Restaurant, Category, Product, Subscription, MockPayment, MenuViewDaily } from '../src/models/index.js';
 
 const unique = randomBytes(12).toString('hex');
 const email = `publishing-check+${unique}@example.invalid`;
@@ -76,6 +76,23 @@ async function verify() {
   const info = await published.json();
   assert.equal(info.isPublished, true);
   assert.equal(info.publicUrl, new URL('/m/' + slug, config.publicMenuBaseUrl).href);
+  checkpoint = 'concurrent daily analytics counters';
+  const visits = await Promise.all(Array.from({ length: 12 }, (_, i) =>
+    request('GET', publicPath + (i % 2 ? '?lang=tr' : '?lang=en'), undefined, false)));
+  assert.ok(visits.every(response => response.status === 200));
+  await Promise.all(visits.map(response => response.json()));
+  assert.equal((await request('HEAD', publicPath, undefined, false)).status, 200);
+  assert.equal((await request('GET', publicPath + '?lang=fr', undefined, false)).status, 400);
+  assert.equal((await request('GET', shop + '/analytics', undefined, false)).status, 401);
+  const concurrentStats = await (await request('GET', shop + '/analytics?days=2')).json();
+  assert.equal(concurrentStats.totalViews, 12);
+  assert.deepEqual(concurrentStats.byLocale, [
+    { locale: 'ar', views: 6 }, { locale: 'tr', views: 6 }, { locale: 'en', views: 0 }
+  ]);
+  const counters = await MenuViewDaily.find({ restaurantId: restaurant.id }).lean();
+  assert.equal(counters.reduce((sum, row) => sum + row.views, 0), 12);
+  console.log('PASS: concurrent daily analytics, locale fallback and HTTP exclusions');
+  checkpoint = 'localized public response';
   const publicResponse = await request('GET', publicPath + '?lang=tr', undefined, false);
   assert.equal(publicResponse.status, 200);
   const menu = await publicResponse.json();
@@ -98,7 +115,12 @@ async function verify() {
   assert.deepEqual((await (await request('GET', publicPath, undefined, false)).json()).categories, []);
   assert.equal((await request('POST', publishing + '/unpublish', {})).status, 200);
   assert.equal((await request('GET', publicPath, undefined, false)).status, 404);
-  console.log('PASS: QR content, archived product exclusion and unpublish');
+  const finalStats = await (await request('GET', shop + '/analytics?days=2')).json();
+  assert.equal(finalStats.totalViews, 15);
+  assert.deepEqual(finalStats.byLocale, [
+    { locale: 'ar', views: 8 }, { locale: 'tr', views: 7 }, { locale: 'en', views: 0 }
+  ]);
+  console.log('PASS: QR content, archived product exclusion, unpublish and historical analytics');
 }
 
 try {
@@ -116,6 +138,7 @@ try {
       if (owner) {
         const restaurant = await Restaurant.findOne({ ownerId: owner._id, slug }).select('_id').lean();
         if (restaurant) {
+          await MenuViewDaily.deleteMany({ restaurantId: restaurant._id });
           await Product.deleteMany({ restaurantId: restaurant._id });
           await Category.deleteMany({ restaurantId: restaurant._id });
           await Restaurant.deleteOne({ _id: restaurant._id, ownerId: owner._id, slug });

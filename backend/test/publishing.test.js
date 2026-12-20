@@ -7,6 +7,8 @@ import { createApp } from '../src/app.js';
 import { createAuthService } from '../src/services/auth.service.js';
 import { createRestaurantService } from '../src/services/restaurant.service.js';
 import { createMenuService } from '../src/services/menu.service.js';
+import { createAnalyticsService } from '../src/services/analytics.service.js';
+import { memoryAnalyticsStore } from '../test-support/analytics-memory.js';
 import { createPublishingService } from '../src/services/publishing.service.js';
 import { createMongoPublishingStore, MAX_PUBLIC_CATEGORIES, MAX_PUBLIC_PRODUCTS } from '../src/services/publishing.store.js';
 import { Restaurant } from '../src/models/index.js';
@@ -20,7 +22,7 @@ const publicMenuBaseUrl = 'https://menus.example.test';
 const config = { nodeEnv: 'test', jwtAccessSecret: randomBytes(32).toString('hex'), publicMenuBaseUrl };
 const password = 'long fixture Password 123!';
 
-async function fixture(run) {
+async function fixture(run, { failAnalytics = false } = {}) {
   const authStore = memoryAuthStore();
   const authService = createAuthService({ secret: config.jwtAccessSecret, store: authStore });
   const restaurantStore = memoryRestaurantStore();
@@ -28,6 +30,11 @@ async function fixture(run) {
   const menuStore = memoryMenuStore();
   const menuService = createMenuService({ store: menuStore });
   const store = memoryPublishingStore(restaurantStore.restaurants, menuStore.categoryRecords, menuStore.productRecords);
+  const analyticsStore = memoryAnalyticsStore();
+  if (failAnalytics) analyticsStore.increment = async () => { throw new Error('private database error'); };
+  let now = Date.UTC(2026, 0, 5, 23, 59, 59);
+  let warnings = 0;
+  const analyticsService = createAnalyticsService({ store: analyticsStore, clock: () => now, warn: () => { warnings++; } });
   const publishingService = createPublishingService({ publicMenuBaseUrl, store });
   const ownerA = await authService.register({ name: 'Owner A', email: 'a@example.com', password });
   const ownerB = await authService.register({ name: 'Owner B', email: 'b@example.com', password });
@@ -35,7 +42,7 @@ async function fixture(run) {
   const restaurantA = await restaurantService.create(ownerA.user.id, { ...profile, slug: 'cafe-a' });
   const restaurantB = await restaurantService.create(ownerB.user.id, { ...profile, slug: 'cafe-b' });
 
-  const server = createApp({ config, authService, restaurantService, menuService, publishingService }).listen(0, '127.0.0.1');
+  const server = createApp({ config, authService, restaurantService, menuService, publishingService, analyticsService }).listen(0, '127.0.0.1');
   try {
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);
@@ -50,7 +57,10 @@ async function fixture(run) {
         method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) })
       });
     }
-    const publicRequest = (slug, query = '') => fetch(base + '/public/menus/' + slug + query);
+    const publicRequest = (slug, query = '', method = 'GET') => fetch(base + '/public/menus/' + slug + query, { method });
+    const analyticsRequest = (owner, restaurant, query = '') => fetch(base + '/restaurants/' + restaurant.id + '/analytics' + query, {
+      headers: owner ? { Authorization: 'Bearer ' + owner.accessToken } : {}
+    });
     const createCategory = (restaurant, data = {}) => menuService.createCategory(restaurant, {
       name: { ar: 'مشروبات', tr: 'İçecekler' }, ...data
     });
@@ -64,7 +74,8 @@ async function fixture(run) {
     });
     await run({
       ownerA, ownerB, restaurantA, restaurantB, ownerRequest, publicRequest, createCategory, createProduct,
-      restaurantStore, menuStore, store, menuService, publishingService
+      restaurantStore, menuStore, store, menuService, publishingService, analyticsRequest,
+      analyticsStore, authStore, advance: ms => { now += ms; }, warningCount: () => warnings
     });
   } finally {
     await new Promise(resolve => server.close(resolve));
@@ -295,4 +306,90 @@ test('restaurant menu settings schema defaults and dotted update validators enfo
   await good.validate(good.getUpdate(), good.getOptions(), false);
   const bad = Restaurant.findOneAndUpdate({}, { $set: { 'menuSettings.accentColor': 'red' } }, { runValidators: true });
   await assert.rejects(bad.validate(bad.getUpdate(), bad.getOptions(), false), error => Boolean(error.errors?.['menuSettings.accentColor']));
+});
+
+test('analytics records effective language only for resolved GET menus, groups UTC days, and excludes private/invalid menus and HEAD', async () => {
+  await fixture(async ({ ownerA, ownerB, restaurantA, restaurantB, ownerRequest, publicRequest, createCategory, createProduct,
+    analyticsRequest, analyticsStore, restaurantStore, advance }) => {
+    const before = await analyticsRequest(ownerA, restaurantA, '?days=2');
+    assert.equal(before.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await before.json(), {
+      range: { from: '2026-01-04', to: '2026-01-05', days: 2, timezone: 'UTC' },
+      totalViews: 0, todayViews: 0, daily: [{ date: '2026-01-04', views: 0 }, { date: '2026-01-05', views: 0 }],
+      byLocale: [{ locale: 'ar', views: 0 }, { locale: 'tr', views: 0 }, { locale: 'en', views: 0 }]
+    });
+    assert.equal((await publicRequest('cafe-a')).status, 404);
+    assert.equal((await publicRequest('non-existent')).status, 404);
+    for (const [owner, restaurant] of [[ownerA, restaurantA], [ownerB, restaurantB]]) {
+      const category = await createCategory(restaurant);
+      await createProduct(restaurant, category);
+      assert.equal((await ownerRequest(owner, restaurant, 'POST', '/publish', {})).status, 200);
+    }
+    assert.equal((await publicRequest('cafe-a', '?lang=fr')).status, 400);
+    assert.equal((await publicRequest('cafe-a', '?lang=tr&lang=ar')).status, 400);
+    assert.equal((await publicRequest('cafe-a', '?restaurantId=' + restaurantB.id)).status, 400);
+    assert.equal((await publicRequest('cafe-a', '?lang=tr', 'HEAD')).status, 200);
+    assert.equal((await ownerRequest(ownerA, restaurantA, 'GET', '/qr')).status, 200);
+    const visits = await Promise.all(Array.from({ length: 12 }, (_, i) =>
+      publicRequest('cafe-a', i % 2 ? '?lang=tr' : '?lang=en')));
+    assert.ok(visits.every(response => response.status === 200));
+    await Promise.all(visits.map(response => response.json()));
+    advance(2000);
+    assert.equal((await (await publicRequest('cafe-a')).json()).locale, 'ar');
+    assert.equal((await (await publicRequest('cafe-b', '?lang=tr')).json()).locale, 'tr');
+    assert.equal((await ownerRequest(ownerA, restaurantA, 'POST', '/unpublish', {})).status, 200);
+    assert.equal((await publicRequest('cafe-a')).status, 404);
+    const overview = await (await analyticsRequest(ownerA, restaurantA, '?days=3')).json();
+    assert.deepEqual(overview, {
+      range: { from: '2026-01-04', to: '2026-01-06', days: 3, timezone: 'UTC' },
+      totalViews: 13, todayViews: 1,
+      daily: [{ date: '2026-01-04', views: 0 }, { date: '2026-01-05', views: 12 }, { date: '2026-01-06', views: 1 }],
+      byLocale: [{ locale: 'ar', views: 7 }, { locale: 'tr', views: 6 }, { locale: 'en', views: 0 }]
+    });
+    assert.equal((await (await analyticsRequest(ownerA, restaurantA, '?days=1')).json()).totalViews, 1);
+    const second = await (await analyticsRequest(ownerB, restaurantB, '?days=3')).json();
+    assert.equal(second.totalViews, 1);
+    assert.equal(second.byLocale[1].views, 1);
+    assert.equal(analyticsStore.records.size, 4);
+    for (const row of analyticsStore.records.values()) {
+      assert.deepEqual(Object.keys(row).sort(), ['day', 'locale', 'restaurantId', 'views']);
+    }
+    restaurantStore.restaurants.get(restaurantB.id).archivedAt = new Date();
+    assert.equal((await publicRequest('cafe-b')).status, 404);
+    assert.equal((await analyticsRequest(ownerB, restaurantB)).status, 404);
+  });
+});
+
+test('analytics routes require ownership and validate a bounded day range', async () => {
+  await fixture(async ({ ownerA, ownerB, restaurantA, analyticsRequest, authStore }) => {
+    assert.equal((await analyticsRequest(null, restaurantA)).status, 401);
+    assert.equal((await analyticsRequest(ownerB, restaurantA)).status, 404);
+    assert.equal((await analyticsRequest(ownerA, { id: 'invalid' })).status, 404);
+    const defaultRange = await (await analyticsRequest(ownerA, restaurantA)).json();
+    assert.equal(defaultRange.daily.length, 30);
+    const max = await (await analyticsRequest(ownerA, restaurantA, '?days=90')).json();
+    assert.equal(max.daily.length, 90);
+    for (const query of [
+      '?days=0', '?days=91', '?days=1.5', '?days=01', '?days=-1', '?days=', '?days=1&days=2',
+      '?days[]=3', '?ownerId=' + ownerB.user.id, '?from=2026-01-01'
+    ]) assert.equal((await analyticsRequest(ownerA, restaurantA, query)).status, 400);
+    authStore.users.get(ownerA.user.id).role = 'super_admin';
+    assert.equal((await analyticsRequest(ownerA, restaurantA)).status, 403);
+  });
+});
+
+test('analytics write failure does not break public menu or leak database errors', async () => {
+  await fixture(async ({ ownerA, restaurantA, ownerRequest, createCategory, createProduct, publicRequest, warningCount }) => {
+    const category = await createCategory(restaurantA);
+    await createProduct(restaurantA, category);
+    await ownerRequest(ownerA, restaurantA, 'POST', '/publish', {});
+    for (let i = 0; i < 2; i++) {
+      const response = await publicRequest('cafe-a');
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      assert.ok(body.includes('cafe-a'));
+      assert.ok(!body.includes('private database error'));
+    }
+    assert.equal(warningCount(), 1);
+  }, { failAnalytics: true });
 });
