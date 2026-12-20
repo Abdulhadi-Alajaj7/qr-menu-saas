@@ -1,5 +1,23 @@
 const DATABASE_NAME = /^[a-zA-Z0-9_-]{1,63}$/;
 
+function publicMenuOrigin(value, nodeEnv) {
+  if (!value && nodeEnv === 'production') {
+    throw new Error('Set PUBLIC_MENU_BASE_URL to the HTTPS frontend origin in production');
+  }
+  try {
+    const raw = value?.trim() || 'http://localhost:5173';
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+        url.pathname !== '/' || url.search || url.hash || raw.length > 1024 ||
+        (nodeEnv === 'production' && url.protocol !== 'https:')) {
+      throw new Error('Invalid origin');
+    }
+    return url.origin;
+  } catch {
+    throw new Error('Invalid PUBLIC_MENU_BASE_URL: use a frontend origin without a path, query or credentials');
+  }
+}
+
 export function getConfig(env = process.env) {
   const port = Number(env.PORT ?? 5000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -26,5 +44,6 @@ export function getConfig(env = process.env) {
     throw new Error('Set JWT_ACCESS_SECRET to a randomly generated 64-character hex value in backend/.env');
   }
 
-  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret };
+  const publicMenuBaseUrl = publicMenuOrigin(env.PUBLIC_MENU_BASE_URL, nodeEnv);
+  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, publicMenuBaseUrl };
 }

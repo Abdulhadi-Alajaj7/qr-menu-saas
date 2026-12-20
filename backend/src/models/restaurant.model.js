@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { reference, STATUS, SUPPORTED_LOCALES } from './shared.js';
+import { menuSettingsSchema } from './menu-settings.js';
 
 export const SUPPORTED_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
@@ -34,7 +35,9 @@ const restaurantSchema = new mongoose.Schema({
   phone: { type: String, trim: true, maxlength: 40, default: null },
   address: { type: String, trim: true, maxlength: 300, default: null },
   status: { type: String, enum: STATUS, required: true, default: 'active' },
-  archivedAt: { type: Date, default: null }
+  archivedAt: { type: Date, default: null },
+  publishedAt: { type: Date, default: null },
+  menuSettings: { type: menuSettingsSchema, default: () => ({}) }
 }, { timestamps: true });
 
 restaurantSchema.path('defaultLocale').validate(function (locale) {
