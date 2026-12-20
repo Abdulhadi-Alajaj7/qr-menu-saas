@@ -5,11 +5,14 @@ import { createAuthRoutes } from './routes/auth.routes.js';
 import { createAuthService } from './services/auth.service.js';
 import { createRestaurantRoutes } from './routes/restaurant.routes.js';
 import { createRestaurantService } from './services/restaurant.service.js';
+import { createMenuRoutes } from './routes/menu.routes.js';
+import { createMenuService } from './services/menu.service.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, restaurantService } = {}) {
+export function createApp({ config, checkDatabase, authService, restaurantService, menuService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service = authService ?? createAuthService({ secret: config.jwtAccessSecret });
+  const restaurants = restaurantService ?? createRestaurantService();
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -19,9 +22,14 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     service,
     production: config.nodeEnv === 'production'
   }));
+  app.use('/api/v1/restaurants/:restaurantId/menu', createMenuRoutes({
+    authService: service,
+    restaurantService: restaurants,
+    menuService: menuService ?? createMenuService()
+  }));
   app.use('/api/v1/restaurants', createRestaurantRoutes({
     authService: service,
-    restaurantService: restaurantService ?? createRestaurantService()
+    restaurantService: restaurants
   }));
   app.use(notFound);
   app.use(errorHandler);

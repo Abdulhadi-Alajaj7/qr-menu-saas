@@ -105,3 +105,55 @@ Example creation body:
 - Subscription limits, visual menu configuration, restaurant media and admin controls are planned for later branches.
 
 `npm test` exercises the HTTP routes, authorization with two distinct owners, request validation, concurrent update conflicts, schema constraints, and the actual query filters constructed by the repository. The default suite uses in-memory persistence substitutes. Optionally run `npm run verify:restaurants` in a configured non-production local environment to verify real Atlas queries with two disposable owners/restaurants and remove only those test records afterward. Look for `RESTAURANT VERIFICATION PASSED`.
+
+## Menu management API
+
+Base: `/api/v1/restaurants/:restaurantId/menu`. Every route requires a Bearer access token for an owner of the specified unarchived restaurant. Category/product repositories additionally include the verified restaurant ID in every lookup, list, mutation and category-reference lookup.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | /categories | Create category |
+| GET | /categories | List categories |
+| GET | /categories/:categoryId | Retrieve category |
+| PATCH | /categories/:categoryId | Edit translations, display order or active status |
+| DELETE | /categories/:categoryId | Soft-archive category |
+| POST | /products | Create product under a category of the same restaurant |
+| GET | /products | List products |
+| GET | /products/:productId | Retrieve product |
+| PATCH | /products/:productId | Edit product or move to another category of the same restaurant |
+| DELETE | /products/:productId | Soft-archive product |
+
+Category creation example:
+
+```json
+{
+  "name": { "ar": "مشروبات", "tr": "İçecekler", "en": "Drinks" },
+  "isActive": true,
+  "sortOrder": 0
+}
+```
+
+Product creation example:
+
+```json
+{
+  "categoryId": "REPLACE_WITH_YOUR_CATEGORY_ID",
+  "name": { "ar": "شاي", "tr": "Çay", "en": "Tea" },
+  "description": { "ar": "شاي ساخن", "en": "Hot tea" },
+  "priceMinor": 2500,
+  "imageUrl": "https://example.com/tea.jpg",
+  "isAvailable": true,
+  "sortOrder": 10
+}
+```
+
+- Names require at least one nonempty translation; supported keys are ar, tr and en. PATCH objects merge individual translations: omitted keys are preserved, null or an empty string clears a translation. The final name must never be empty. A null description clears the entire optional description.
+- The product price is an integer in the restaurant currency's minor units (2500 = 25.00 TRY). Do not convert to/from floating-point stored prices. Product responses include the restaurant currency. A zero-priced product is allowed.
+- Product `imageUrl` is an optional HTTPS image reference; null removes it. The backend does not fetch external URLs. Managed upload/storage will be implemented separately.
+- `sortOrder` is a nonnegative integer (0–100000); list results are sorted by it with ID as a deterministic tie-breaker. List queries accept page (1–1000) and limit (1–100, default 50); categories support `isActive=true/false`; products support `categoryId` and `isAvailable=true/false`.
+- Optimistic version guards prevent concurrent edits from silently overwriting newer data. A 409 requires reload and retry.
+- A category can be temporarily inactive or permanently archived through the owner API. Archiving a category does **not** erase or archive its products. Owner product responses contain `categoryName` and `categoryStatus` (active/inactive/archived/missing); owners can identify and reassign products in archived categories. New category assignments must point to an unarchived category of the same restaurant. A simultaneous category archive cannot expose a cross-tenant product, and the public menu must always exclude products under archived or inactive categories.
+- Archived products cannot be edited or read via owner CRUD. No permanent delete or restore API exists in this phase.
+- Public menu publishing, theme settings, QR generation, image uploads and subscription quotas are later tasks. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
+
+Default `npm test` covers route behavior using in-memory repositories, direct query-filter inspection, schema/update validation, cross-restaurant attacks and concurrent edits. Optional `npm run verify:menu` uses real Atlas in a configured development environment, creates a disposable owner and two restaurants, checks persistence and tenant isolation, then removes only the test records. Expect `MENU VERIFICATION PASSED`.
