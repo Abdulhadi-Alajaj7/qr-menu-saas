@@ -31,7 +31,7 @@ async function main() {
     const config = getConfig();
     await connectDatabase(config);
     console.log('MongoDB connected');
-    server = createApp().listen(config.port);
+    server = createApp({ config }).listen(config.port);
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);
       server.once('error', reject);
