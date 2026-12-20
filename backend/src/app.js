@@ -13,9 +13,11 @@ import { createSubscriptionRoutes } from './routes/subscription.routes.js';
 import { createSubscriptionService } from './services/subscription.service.js';
 import { createAnalyticsRoutes } from './routes/analytics.routes.js';
 import { createAnalyticsService } from './services/analytics.service.js';
+import { createMediaUploadRoutes, createOwnedMediaRoutes, createPublicMediaRoutes } from './routes/media.routes.js';
+import { createMediaService } from './services/media.service.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService, analyticsService } = {}) {
+export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService, analyticsService, mediaService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service = authService ?? createAuthService({ secret: config.jwtAccessSecret });
   const restaurants = restaurantService ?? createRestaurantService();
@@ -24,6 +26,7 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     mockPaymentsEnabled: config.nodeEnv !== 'production' && (config.mockPaymentsEnabled ?? true)
   });
   const analytics = analyticsService ?? createAnalyticsService();
+  const media = mediaService ?? createMediaService();
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -34,6 +37,11 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     production: config.nodeEnv === 'production'
   }));
   app.use('/api/v1/subscriptions', createSubscriptionRoutes({ authService: service, subscriptionService: subscriptions }));
+  app.use('/api/v1/media', createOwnedMediaRoutes({ authService: service, mediaService: media }));
+  app.use('/api/v1/public/media', createPublicMediaRoutes({ mediaService: media }));
+  app.use('/api/v1/restaurants/:restaurantId/media', createMediaUploadRoutes({
+    authService: service, restaurantService: restaurants, mediaService: media
+  }));
   app.use('/api/v1/public/menus', createPublicMenuRoutes({ publishingService: publishing, analyticsService: analytics }));
   app.use('/api/v1/restaurants/:restaurantId/analytics', createAnalyticsRoutes({
     authService: service, restaurantService: restaurants, analyticsService: analytics

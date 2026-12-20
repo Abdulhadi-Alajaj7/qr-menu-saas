@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { PNG } from 'pngjs';
 import jsQR from 'jsqr';
+import sharp from 'sharp';
 import { createApp } from '../src/app.js';
 import { getConfig } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { User, RefreshSession, Restaurant, Category, Product, Subscription, MockPayment, MenuViewDaily } from '../src/models/index.js';
+import { User, RefreshSession, Restaurant, Category, Product, Subscription, MockPayment, MenuViewDaily, MediaAsset } from '../src/models/index.js';
 
 const unique = randomBytes(12).toString('hex');
 const email = `publishing-check+${unique}@example.invalid`;
@@ -64,6 +65,32 @@ async function verify() {
     description: { ar: 'شاي ساخن' }
   }, 'product');
 
+  checkpoint = 'managed image upload, private preview and replacement';
+  const imageBytes = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#abcdef' } }).png().toBuffer();
+  async function upload(path) {
+    const response = await fetch(base + shop + '/media/' + path, { method: 'PUT', headers: {
+      Authorization: 'Bearer ' + token, 'Content-Type': 'image/png'
+    }, body: imageBytes });
+    assert.equal(response.status, 201);
+    return (await response.json()).image;
+  }
+  const firstLogo = await upload('logo');
+  const logo = await upload('logo');
+  const productImage = await upload('products/' + product.id);
+  assert.notEqual(logo.id, firstLogo.id);
+  const localOrigin = new URL(base).origin;
+  assert.equal((await fetch(localOrigin + firstLogo.previewUrl, { headers: { Authorization: 'Bearer ' + token } })).status, 404);
+  assert.equal((await fetch(localOrigin + logo.imageUrl)).status, 404);
+  const preview = await fetch(localOrigin + logo.previewUrl, { headers: { Authorization: 'Bearer ' + token } });
+  assert.equal(preview.status, 200);
+  assert.equal((await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).format, 'webp');
+  const savedImage = await MediaAsset.findOne({ _id: logo.id, restaurantId: restaurant.id }).select('+data');
+  assert.equal(savedImage.data.length, logo.byteLength);
+  const library = await (await request('GET', '/media')).json();
+  assert.equal(library.total, 2);
+  assert.equal(library.usage.bytes, logo.byteLength + productImage.byteLength);
+  console.log('PASS: optimized image persistence, attachment, replacement and private preview');
+
   checkpoint = 'owner settings, publication and localized public response';
   const settings = await request('PATCH', publishing + '/settings', {
     template: 'classic', primaryColor: '#123456', showPrices: false
@@ -100,6 +127,14 @@ async function verify() {
   assert.equal(menu.categories[0].name, 'İçecekler');
   assert.equal(menu.categories[0].products[0].name, 'Çay');
   assert.equal(menu.categories[0].products[0].priceMinor, null);
+  assert.equal(menu.settings.logoUrl, logo.imageUrl);
+  assert.equal(menu.categories[0].products[0].imageUrl, productImage.imageUrl);
+  const publicImage = await fetch(localOrigin + productImage.imageUrl);
+  assert.equal(publicImage.status, 200);
+  assert.equal((await sharp(Buffer.from(await publicImage.arrayBuffer())).metadata()).format, 'webp');
+  assert.equal((await request('PATCH', publishing + '/settings', { showProductImages: false })).status, 200);
+  assert.equal((await fetch(localOrigin + productImage.imageUrl)).status, 404);
+  assert.equal((await request('PATCH', publishing + '/settings', { showProductImages: true })).status, 200);
   assert.equal((await request('PATCH', publishing + '/settings', { showPrices: true })).status, 200);
   const visible = await (await request('GET', publicPath, undefined, false)).json();
   assert.equal(visible.categories[0].products[0].priceMinor, 2500);
@@ -112,9 +147,15 @@ async function verify() {
   const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
   assert.equal(decoded?.data, info.publicUrl);
   assert.equal((await request('DELETE', shop + '/menu/products/' + product.id)).status, 204);
+  assert.equal((await fetch(localOrigin + productImage.imageUrl)).status, 404);
+  assert.equal((await request('DELETE', '/media/' + productImage.id)).status, 204);
   assert.deepEqual((await (await request('GET', publicPath, undefined, false)).json()).categories, []);
   assert.equal((await request('POST', publishing + '/unpublish', {})).status, 200);
   assert.equal((await request('GET', publicPath, undefined, false)).status, 404);
+  assert.equal((await fetch(localOrigin + logo.imageUrl)).status, 404);
+  assert.equal((await request('DELETE', '/media/' + logo.id)).status, 204);
+  assert.equal((await (await request('GET', '/media')).json()).total, 0);
+  assert.equal((await Restaurant.findById(restaurant.id).lean()).menuSettings.logoUrl, null);
   const finalStats = await (await request('GET', shop + '/analytics?days=2')).json();
   assert.equal(finalStats.totalViews, 15);
   assert.deepEqual(finalStats.byLocale, [
@@ -138,6 +179,7 @@ try {
       if (owner) {
         const restaurant = await Restaurant.findOne({ ownerId: owner._id, slug }).select('_id').lean();
         if (restaurant) {
+          await MediaAsset.deleteMany({ ownerId: owner._id, restaurantId: restaurant._id });
           await MenuViewDaily.deleteMany({ restaurantId: restaurant._id });
           await Product.deleteMany({ restaurantId: restaurant._id });
           await Category.deleteMany({ restaurantId: restaurant._id });

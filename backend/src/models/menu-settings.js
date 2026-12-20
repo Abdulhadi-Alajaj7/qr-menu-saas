@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { isHttpsImageUrl } from '../utils/image-url.js';
+import { isStoredImageUrl } from '../utils/managed-image.js';
 
 export const MENU_TEMPLATES = ['modern', 'classic', 'minimal'];
 export const MENU_FONT_STYLES = ['sans', 'serif'];
@@ -25,7 +25,7 @@ const color = field => ({
 });
 const image = {
   type: String, default: null, trim: true,
-  validate: { validator: value => value === null || isHttpsImageUrl(value), message: 'Image URL must use HTTPS' }
+  validate: { validator: value => value === null || isStoredImageUrl(value), message: 'Image URL must be HTTPS or a managed image' }
 };
 
 export const menuSettingsSchema = new mongoose.Schema({
