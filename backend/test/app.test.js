@@ -2,21 +2,63 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { getConfig } from '../src/config/env.js';
-test('HTTP foundation', async () => {
-  const server = createApp().listen(0, '127.0.0.1');
+import { databaseIsReady } from '../src/config/database.js';
+
+async function withServer(app, run) {
+  const server = app.listen(0, '127.0.0.1');
   try {
-    await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
-    const base = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((resolve, reject) => {
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+    await run(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+test('HTTP foundation', async () => {
+  await withServer(createApp(), async base => {
     const health = await fetch(`${base}/api/v1/health`);
     assert.equal(health.status, 200);
     assert.deepEqual(await health.json(), { status: 'ok' });
     assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+
     const missing = await fetch(`${base}/missing`);
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), { error: { code: 'NOT_FOUND' } });
-  } finally { await new Promise(resolve => server.close(resolve)); }
+  });
 });
-test('port validation', () => {
-  assert.equal(getConfig({}).port, 5000);
-  assert.throws(() => getConfig({PORT:'invalid'}));
+
+test('database readiness returns 200 only when the probe succeeds', async () => {
+  await withServer(createApp({ checkDatabase: async () => true }), async base => {
+    const readiness = await fetch(`${base}/api/v1/health/ready`);
+    assert.equal(readiness.status, 200);
+    assert.deepEqual(await readiness.json(), { status: 'ok', database: 'connected' });
+  });
+});
+
+test('database readiness returns 503 when disconnected or the probe fails', async () => {
+  for (const checkDatabase of [undefined, async () => false, async () => { throw new Error('private'); }]) {
+    await withServer(createApp({ checkDatabase }), async base => {
+      const readiness = await fetch(`${base}/api/v1/health/ready`);
+      assert.equal(readiness.status, 503);
+      assert.deepEqual(await readiness.json(), { status: 'unavailable', database: 'unavailable' });
+    });
+  }
+  assert.equal(await databaseIsReady(), false);
+});
+
+test('configuration defaults and validation', () => {
+  const mongoUri = 'mongodb://127.0.0.1:27017/';
+  assert.deepEqual(getConfig({ MONGODB_URI: mongoUri }), {
+    port: 5000, mongoUri, mongoDbName: 'qr_menu_saas'
+  });
+  assert.equal(getConfig({ PORT: '6000', MONGODB_URI: mongoUri, MONGODB_DB_NAME: 'dev_db' }).mongoDbName, 'dev_db');
+  for (const PORT of ['invalid', '0', '65536', '2.5']) {
+    assert.throws(() => getConfig({ PORT, MONGODB_URI: mongoUri }), /Invalid PORT/);
+  }
+  assert.throws(() => getConfig({}), /MONGODB_URI/);
+  assert.throws(() => getConfig({ MONGODB_URI: 'https://example.com' }), /MONGODB_URI/);
+  assert.throws(() => getConfig({ MONGODB_URI: mongoUri, MONGODB_DB_NAME: 'invalid.db' }), /MONGODB_DB_NAME/);
 });
