@@ -11,10 +11,15 @@ const activeScope = ({ restaurantId, id }) => ({
   ...tenant(restaurantId), _id: id, archivedAt: null
 });
 
+function withSession(query, session) {
+  return session ? query.session(session) : query;
+}
+
 function collection(model, activeField, listFields) {
   return {
-    create(restaurantId, data) {
-      return model.create({ ...data, ...tenant(restaurantId), archivedAt: null });
+    create(restaurantId, data, session) {
+      const document = { ...data, ...tenant(restaurantId), archivedAt: null };
+      return session ? model.create([document], { session }).then(([created]) => created) : model.create(document);
     },
 
     async list({ restaurantId, page, limit, ...filters }) {
@@ -30,7 +35,7 @@ function collection(model, activeField, listFields) {
       return { items, total };
     },
 
-    find: scope => model.findOne(activeScope(scope)).lean(),
+    find: scope => withSession(model.findOne(activeScope(scope)), scope.session).lean(),
 
     update: ({ restaurantId, id, version, patch }) => model.findOneAndUpdate(
       { ...activeScope({ restaurantId, id }), __v: version },
@@ -53,8 +58,8 @@ export function createMongoMenuStore({ categoryModel = Category, productModel = 
 
     // Includes archived categories so owners can identify and move products
     // remaining in them. This reference lookup is still tenant scoped.
-    findCategoryReferences: ({ restaurantId, ids }) => categoryModel.find({
+    findCategoryReferences: ({ restaurantId, ids, session }) => withSession(categoryModel.find({
       ...tenant(restaurantId), _id: { $in: ids }
-    }).select('_id name archivedAt isActive').lean()
+    }).select('_id name archivedAt isActive'), session).lean()
   };
 }

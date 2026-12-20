@@ -45,5 +45,10 @@ export function getConfig(env = process.env) {
   }
 
   const publicMenuBaseUrl = publicMenuOrigin(env.PUBLIC_MENU_BASE_URL, nodeEnv);
-  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, publicMenuBaseUrl };
+  const mockPaymentsValue = env.MOCK_PAYMENTS_ENABLED ?? (nodeEnv === 'production' ? 'false' : 'true');
+  if (!['true', 'false'].includes(mockPaymentsValue) || (nodeEnv === 'production' && mockPaymentsValue === 'true')) {
+    throw new Error('Invalid MOCK_PAYMENTS_ENABLED: mock payments must be disabled in production');
+  }
+  const mockPaymentsEnabled = mockPaymentsValue === 'true';
+  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, publicMenuBaseUrl, mockPaymentsEnabled };
 }

@@ -9,13 +9,18 @@ import { createMenuRoutes } from './routes/menu.routes.js';
 import { createMenuService } from './services/menu.service.js';
 import { createPublishingRoutes, createPublicMenuRoutes } from './routes/publishing.routes.js';
 import { createPublishingService } from './services/publishing.service.js';
+import { createSubscriptionRoutes } from './routes/subscription.routes.js';
+import { createSubscriptionService } from './services/subscription.service.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService } = {}) {
+export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service = authService ?? createAuthService({ secret: config.jwtAccessSecret });
   const restaurants = restaurantService ?? createRestaurantService();
   const publishing = publishingService ?? createPublishingService({ publicMenuBaseUrl: config.publicMenuBaseUrl });
+  const subscriptions = subscriptionService ?? createSubscriptionService({
+    mockPaymentsEnabled: config.nodeEnv !== 'production' && (config.mockPaymentsEnabled ?? true)
+  });
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -25,6 +30,7 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     service,
     production: config.nodeEnv === 'production'
   }));
+  app.use('/api/v1/subscriptions', createSubscriptionRoutes({ authService: service, subscriptionService: subscriptions }));
   app.use('/api/v1/public/menus', createPublicMenuRoutes({ publishingService: publishing }));
   app.use('/api/v1/restaurants/:restaurantId/publishing', createPublishingRoutes({
     authService: service, restaurantService: restaurants, publishingService: publishing
@@ -32,11 +38,13 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
   app.use('/api/v1/restaurants/:restaurantId/menu', createMenuRoutes({
     authService: service,
     restaurantService: restaurants,
-    menuService: menuService ?? createMenuService()
+    menuService: menuService ?? createMenuService(),
+    subscriptionService: subscriptions
   }));
   app.use('/api/v1/restaurants', createRestaurantRoutes({
     authService: service,
-    restaurantService: restaurants
+    restaurantService: restaurants,
+    subscriptionService: subscriptions
   }));
   app.use(notFound);
   app.use(errorHandler);

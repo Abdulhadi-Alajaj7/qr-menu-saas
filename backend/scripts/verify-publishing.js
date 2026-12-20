@@ -6,7 +6,7 @@ import jsQR from 'jsqr';
 import { createApp } from '../src/app.js';
 import { getConfig } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { User, RefreshSession, Restaurant, Category, Product } from '../src/models/index.js';
+import { User, RefreshSession, Restaurant, Category, Product, Subscription, MockPayment } from '../src/models/index.js';
 
 const unique = randomBytes(12).toString('hex');
 const email = `publishing-check+${unique}@example.invalid`;
@@ -121,6 +121,8 @@ try {
           await Restaurant.deleteOne({ _id: restaurant._id, ownerId: owner._id, slug });
         }
         await RefreshSession.deleteMany({ userId: owner._id });
+        await MockPayment.deleteMany({ ownerId: owner._id });
+        await Subscription.deleteOne({ ownerId: owner._id });
         await User.deleteOne({ _id: owner._id, email, name });
       }
       console.log('Disposable test records cleaned up');
