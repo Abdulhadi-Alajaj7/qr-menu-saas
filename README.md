@@ -67,3 +67,41 @@ npm run verify:auth
 ```
 
 The normal tests exercise the auth HTTP routes with an in-memory repository substitute. The opt-in real-database verification starts a local HTTP server on an ephemeral port and creates one randomly named disposable account in the configured database, verifies persistence, signup, login, refresh/replay protection, logout and the TTL index, then removes **only** the disposable account and its sessions. Do not run it against production. It reports `AUTH VERIFICATION PASSED` only if all checks and cleanup succeed. No secrets are printed.
+
+## Restaurant management API
+
+Base: `/api/v1/restaurants`. Send `Authorization: Bearer <accessToken>` for every request. Only authenticated owners can use these routes; super-admin operations belong to a separate future module.
+
+| Method | Path | Request / result |
+| --- | --- | --- |
+| POST | / | JSON name, slug, currency; optional locale and contact fields; 201 restaurant |
+| GET | / | Paginated list of the current owner's unarchived restaurants |
+| GET | /:restaurantId | 200 with the owned restaurant |
+| PATCH | /:restaurantId | JSON editable profile, locale or status fields; 200 updated restaurant |
+| DELETE | /:restaurantId | 204 soft-archive the owned restaurant |
+
+Example creation body:
+
+```json
+{
+  "name": "City Café",
+  "slug": "city-cafe",
+  "currency": "TRY",
+  "defaultLocale": "tr",
+  "enabledLocales": ["tr", "ar", "en"],
+  "description": "Fresh coffee and desserts",
+  "phone": "+90 555 123 45 67",
+  "address": "Konya"
+}
+```
+
+- `slug` is case-normalized, globally unique, URL-safe and immutable; it stays reserved even after archival so printed QR URLs cannot be reassigned.
+- `currency` is a supported three-letter currency code and is immutable after creation to preserve the meaning of future integer minor-unit prices.
+- Optional editable profile fields are `name`, `description`, `phone`, `address`, `defaultLocale`, `enabledLocales`, and `status` (active/inactive). Send null or an empty string to clear optional contact/description fields. The default locale must be enabled.
+- The list accepts `page` (1–1000), `limit` (1–50, default 20) and optional `status`. It returns `restaurants` and `pagination` with total/totalPages.
+- Owner identity is obtained from verified authentication, not the body/query. Read, update, count and archive queries all include the authenticated owner and unarchived condition. Foreign, missing and archived restaurant IDs return the same 404; invalid role returns 403. Concurrent updates use a version guard; 409 means refresh the restaurant and retry.
+- DELETE marks a restaurant inactive and archived; it does not erase data or permit slug reuse. Restore and permanent deletion are intentionally not exposed.
+- Reusable `requireOwnedRestaurant` middleware establishes restaurant context for future menu routes. Category/product repositories must also include the verified restaurant ID in their queries. Public menu routes must exclude archived and inactive restaurants.
+- Subscription limits, visual menu configuration, restaurant media and admin controls are planned for later branches.
+
+`npm test` exercises the HTTP routes, authorization with two distinct owners, request validation, concurrent update conflicts, schema constraints, and the actual query filters constructed by the repository. The default suite uses in-memory persistence substitutes. Optionally run `npm run verify:restaurants` in a configured non-production local environment to verify real Atlas queries with two disposable owners/restaurants and remove only those test records afterward. Look for `RESTAURANT VERIFICATION PASSED`.
