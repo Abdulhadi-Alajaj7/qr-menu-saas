@@ -36,7 +36,7 @@ export function createPublishingRoutes({ authService, restaurantService, publish
   return router;
 }
 
-export function createPublicMenuRoutes({ publishingService }) {
+export function createPublicMenuRoutes({ publishingService, analyticsService }) {
   const router = Router();
   router.use((_req, res, next) => {
     // Publication, visibility and price changes take effect without shared cache.
@@ -51,7 +51,9 @@ export function createPublicMenuRoutes({ publishingService }) {
     message: { error: { code: 'RATE_LIMITED', message: 'Too many requests, try again later' } }
   }));
   router.get('/:slug', async (req, res) => {
-    res.json(await publishingService.getPublicMenu(req.params.slug, publicMenuInput(req.query)));
+    // Express also dispatches HEAD to GET handlers; only GET counts.
+    const onView = req.method === 'GET' ? view => analyticsService.recordView(view) : undefined;
+    res.json(await publishingService.getPublicMenu(req.params.slug, publicMenuInput(req.query), { onView }));
   });
   return router;
 }

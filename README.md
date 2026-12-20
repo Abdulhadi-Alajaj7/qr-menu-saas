@@ -34,7 +34,7 @@ Run `npm test` from `backend`. Tests cover HTTP responses, the readiness contrac
 - Category: restaurant reference, translated name, display order.
 - Product: restaurant and category references, translated name/description, price in integer minor currency units (e.g. 2500 for 25.00 TRY), availability and display order.
 
-Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; managed media, analytics and administrator modules are upcoming.
+Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; daily menu analytics is implemented; managed media and administrator modules are upcoming.
 
 Initial supported locales: Arabic, Turkish and English. Restaurants select their enabled languages. Currency is a three-letter code; validate the supported currency list and its minor units in the application layer.
 
@@ -243,3 +243,25 @@ The server determines the demo amount from the catalog. No card data, bank crede
 Quota-increasing writes and simulated payment changes are serialized per owner with a write to the unique Subscription record, then quota counts and resource creation/receipt update run in the same MongoDB transaction/session. This requires Atlas or another MongoDB replica set; standalone local MongoDB does not support the transaction path. There is no non-transactional bypass. Concurrent requests that exceed a quota return HTTP 409 with `PLAN_LIMIT_REACHED`. Subscription, user and business data remain tenant scoped; user input cannot set a payment amount or an owner ID.
 
 The regular `npm test` suite uses in-memory persistence substitutes, tests competing quota requests and idempotency, and verifies explicit session propagation into MongoDB repository calls. The optional `npm run verify:subscriptions` uses real Atlas, tests concurrent quota requests and mock checkout, and removes only its disposable owner and related records. Run in non-production with mock payments enabled. Expect `SUBSCRIPTION VERIFICATION PASSED`. All prior opt-in verification scripts also clean disposable subscription records.
+
+## Menu analytics
+
+Each successfully resolved public menu GET request increments an aggregate counter for the verified restaurant, UTC calendar day and effective served locale (after language fallback). Counts are **menu requests / views, not unique visitors or QR scans**: manual refreshes, language changes that fetch again, crawlers and conditional or repeated GETs can count. Draft, unknown, inactive and archived menus, invalid queries, HEAD requests, QR image downloads and private owner endpoints do not count. No tracking cookie, visitor ID, IP address, user-agent, or individual view event is stored by this analytics module. The existing public menu rate limiter applies; these approximate counts are not suitable for billing or fraud-sensitive decisions.
+
+MongoDB uses the unique compound index `{restaurantId, day, locale}` and atomic increments to avoid lost updates under concurrent requests (retry only a definite duplicate-key conflict). A TTL index on the UTC day expires aggregate records after 180 days; MongoDB TTL cleanup is asynchronous. Analytics writes are best-effort and short-timeout; a failure can undercount, but cannot prevent the menu from loading. Warnings contain no database error details and are rate-limited. An analytics read failure is returned as a server error, not misleading zero counts.
+
+Owner endpoint (Bearer access token required):
+
+```
+GET /api/v1/restaurants/:restaurantId/analytics?days=30
+```
+
+The optional `days` parameter is an integer from 1 to 90, including today (default 30). The response contains:
+- `range`: inclusive ISO dates `from`, `to`, number of days and timezone `UTC`.
+- `totalViews`, `todayViews`: totals for the requested interval and current UTC day.
+- `daily`: ordered records `{date, views}`, including zero-view dates.
+- `byLocale`: records `{locale, views}` for all supported languages (`ar`, `tr`, `en`).
+
+Ownership is resolved before reading any counters; cross-tenant, nonexistent and archived restaurants return the same 404. The endpoint remains available for an owned inactive/unpublished restaurant, preserves previously collected counts, and has no shared caching. Counts are available on all initial plan tiers, independent of subscription expiry. All days are UTC for consistency, not the visitor's local timezone. No additional environment variables or external analytics service are required.
+
+Regular tests cover HTTP recording, language fallback, concurrent requests with an in-memory store, date boundaries, authorization, bounded ranges, failure isolation, and MongoDB query/index contracts. The optional existing `npm run verify:publishing` now also checks simultaneous first view counter writes, actual MongoDB persistence, historical analytics after unpublishing, exclusions, and cleans its disposable counters. Execute that integrated check only in a configured non-production Atlas database.

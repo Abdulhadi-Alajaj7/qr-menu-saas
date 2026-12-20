@@ -140,7 +140,7 @@ export function createPublishingService({
       return { png, filename: restaurant.slug + '-qr.png' };
     },
 
-    async getPublicMenu(slug, { lang } = {}) {
+    async getPublicMenu(slug, { lang } = {}, { onView } = {}) {
       if (typeof slug !== 'string' || slug.length < 3 || slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) {
         throw menuMissing();
       }
@@ -158,15 +158,20 @@ export function createPublishingService({
       if (!current || String(current._id) !== String(restaurant._id)) throw menuMissing();
       // Reload if the owner changed visibility settings during the read.
       const currentSettings = resolvedMenuSettings(current.menuSettings);
+      let visibleMenu = menu;
       if (currentSettings.showUnavailableProducts !== settings.showUnavailableProducts) {
         const refreshed = await store.loadVisibleMenu({
           restaurantId: String(current._id),
           showUnavailableProducts: currentSettings.showUnavailableProducts
         });
         verifyCapacity(refreshed);
-        return localizedMenu(current, refreshed, lang);
+        visibleMenu = refreshed;
       }
-      return localizedMenu(current, menu, lang);
+      const result = localizedMenu(current, visibleMenu, lang);
+      // Only the verified restaurant and effective served language are sent
+      // to analytics, not any request metadata or caller-supplied identifiers.
+      if (onView) await onView({ restaurantId: String(current._id), locale: result.locale });
+      return result;
     }
   };
 }
