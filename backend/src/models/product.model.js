@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { reference, sortOrder, translatedDescription, translatedName } from './shared.js';
-import { isHttpsImageUrl } from '../utils/image-url.js';
+import { isStoredImageUrl } from '../utils/managed-image.js';
 
 const productSchema = new mongoose.Schema({
   restaurantId: reference('Restaurant'),
@@ -15,7 +15,7 @@ const productSchema = new mongoose.Schema({
   },
   imageUrl: {
     type: String, default: null, trim: true,
-    validate: { validator: value => value === null || isHttpsImageUrl(value), message: 'Image URL must be an HTTPS URL' }
+    validate: { validator: value => value === null || isStoredImageUrl(value), message: 'Image URL must be HTTPS or a managed image' }
   },
   sortOrder,
   isAvailable: { type: Boolean, default: true },

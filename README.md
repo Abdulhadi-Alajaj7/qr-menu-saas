@@ -34,7 +34,7 @@ Run `npm test` from `backend`. Tests cover HTTP responses, the readiness contrac
 - Category: restaurant reference, translated name, display order.
 - Product: restaurant and category references, translated name/description, price in integer minor currency units (e.g. 2500 for 25.00 TRY), availability and display order.
 
-Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; daily menu analytics is implemented; managed media and administrator modules are upcoming.
+Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; daily menu analytics and managed media are implemented; administrator modules are upcoming.
 
 Initial supported locales: Arabic, Turkish and English. Restaurants select their enabled languages. Currency is a three-letter code; validate the supported currency list and its minor units in the application layer.
 
@@ -102,7 +102,7 @@ Example creation body:
 - Owner identity is obtained from verified authentication, not the body/query. Read, update, count and archive queries all include the authenticated owner and unarchived condition. Foreign, missing and archived restaurant IDs return the same 404; invalid role returns 403. Concurrent updates use a version guard; 409 means refresh the restaurant and retry.
 - DELETE marks a restaurant inactive and archived; it does not erase data or permit slug reuse. Restore and permanent deletion are intentionally not exposed.
 - Reusable `requireOwnedRestaurant` middleware establishes restaurant context for future menu routes. Category/product repositories must also include the verified restaurant ID in their queries. Public menu routes must exclude archived and inactive restaurants.
-- Subscription limits and visual menu configuration are implemented separately; restaurant media and admin controls are upcoming.
+- Subscription limits and visual menu configuration are implemented separately; managed restaurant media is implemented; admin controls are upcoming.
 
 `npm test` exercises the HTTP routes, authorization with two distinct owners, request validation, concurrent update conflicts, schema constraints, and the actual query filters constructed by the repository. The default suite uses in-memory persistence substitutes. Optionally run `npm run verify:restaurants` in a configured non-production local environment to verify real Atlas queries with two disposable owners/restaurants and remove only those test records afterward. Look for `RESTAURANT VERIFICATION PASSED`.
 
@@ -154,7 +154,7 @@ Product creation example:
 - Optimistic version guards prevent concurrent edits from silently overwriting newer data. A 409 requires reload and retry.
 - A category can be temporarily inactive or permanently archived through the owner API. Archiving a category does **not** erase or archive its products. Owner product responses contain `categoryName` and `categoryStatus` (active/inactive/archived/missing); owners can identify and reassign products in archived categories. New category assignments must point to an unarchived category of the same restaurant. A simultaneous category archive cannot expose a cross-tenant product, and the public menu must always exclude products under archived or inactive categories.
 - Archived products cannot be edited or read via owner CRUD. No permanent delete or restore API exists in this phase.
-- Public menu publishing, theme settings, QR generation and subscription quotas are implemented separately; managed image uploads are upcoming. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
+- Public menu publishing, theme settings, QR generation and subscription quotas are implemented separately; managed image uploads are implemented separately. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
 
 Default `npm test` covers route behavior using in-memory repositories, direct query-filter inspection, schema/update validation, cross-restaurant attacks and concurrent edits. Optional `npm run verify:menu` uses real Atlas in a configured development environment, creates two disposable owners and restaurants, checks persistence and tenant isolation, then removes only the test records. Expect `MENU VERIFICATION PASSED`.
 
@@ -265,3 +265,29 @@ The optional `days` parameter is an integer from 1 to 90, including today (defau
 Ownership is resolved before reading any counters; cross-tenant, nonexistent and archived restaurants return the same 404. The endpoint remains available for an owned inactive/unpublished restaurant, preserves previously collected counts, and has no shared caching. Counts are available on all initial plan tiers, independent of subscription expiry. All days are UTC for consistency, not the visitor's local timezone. No additional environment variables or external analytics service are required.
 
 Regular tests cover HTTP recording, language fallback, concurrent requests with an in-memory store, date boundaries, authorization, bounded ranges, failure isolation, and MongoDB query/index contracts. The optional existing `npm run verify:publishing` now also checks simultaneous first view counter writes, actual MongoDB persistence, historical analytics after unpublishing, exclusions, and cleans its disposable counters. Execute that integrated check only in a configured non-production Atlas database.
+
+## Managed images
+
+The initial storage adapter uses MongoDB: one optimized binary WebP document per product image, logo or cover slot. This persists across process restarts and multiple API instances on the same database, without another account or storage credential. It is intended for the MVP, not large-scale media delivery. Atlas storage limits still apply to the whole database, including all tenants and indexes. Migrate the adapter to durable object storage/CDN and review cost, backups and retention before scaling.
+
+Owners can upload JPEG, PNG and WebP (static image, raw body, maximum 5 MiB and 12 megapixels). The API verifies the declared format, decodes with a bounded native image processor, auto-orients and re-encodes to WebP without copying original metadata. The largest side is capped at 512 px for logo, 1600 px for cover and 1200 px for products; further quality/size reduction is applied if needed to fit 256 KiB per image. Invalid, animated or unprocessable images are rejected. The server saves optimized bytes only. The provisional account-wide budget is 24 MiB of image bytes and 1,000 assets, on every plan, including assets whose targets are archived. These limits do not cap total platform storage; monitor cluster capacity. Uploads are rate-limited and at most two image decodes are processed concurrently per process.
+
+Authenticated owner endpoints (Bearer access token):
+
+| Method | Path | Effect |
+| --- | --- | --- |
+| PUT | /api/v1/restaurants/:restaurantId/media/logo | Upload/replace logo |
+| PUT | /api/v1/restaurants/:restaurantId/media/cover | Upload/replace cover |
+| PUT | /api/v1/restaurants/:restaurantId/media/products/:productId | Upload/replace existing product image |
+| GET | /api/v1/media?page=1&limit=50 | Owner's image library and total storage usage |
+| GET | /api/v1/media/:assetId | Private image preview |
+| DELETE | /api/v1/media/:assetId | Delete owned image and clear its exact attachment, if still attached |
+| GET | /api/v1/public/media/:assetId | Public WebP, only while attached to currently visible published menu |
+
+Example browser upload: use `fetch('/api/v1/restaurants/' + restaurantId + '/media/logo', { method: 'PUT', headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': file.type }, body: file })`. Send the File itself, not multipart FormData or base64 JSON. The 201 response contains `image` with its ID, kind, restaurant/target ID, size, dimensions, MIME type, `imageUrl` and authenticated `previewUrl`. No raw binary or owner ID is included in metadata. The owner's existing menu and product endpoints return the server-generated relative `imageUrl` after attachment. Resolve relative API paths against the API origin (or use a same-origin frontend proxy), never the frontend URL unless it proxies the API. For draft previews, fetch `previewUrl` with Bearer auth and create an object URL from the response blob; revoke object URLs when no longer needed. Public images can be loaded with a normal image tag. Cross-origin API authentication configuration remains part of frontend integration.
+
+The existing owner JSON endpoints continue to accept external HTTPS image URLs and null, but reject managed relative URLs and reserved public media URL paths. The upload action itself is the only way to attach a managed image. If an owner switches a URL to external/null via JSON, the old managed image stops being publicly served and stays in the owner's library until explicitly deleted or replaced; deletion checks the exact old reference so it cannot remove a newer attachment. Archived restaurants/products retain image data until the owner deletes it through the account-level image library. Upload replaces the previous slot atomically, removing its old binary; the new image receives a new ID. Owners may delete their own hidden/archived images to free storage.
+
+All write-side storage/quota, attachment and replacement operations run in the same MongoDB transaction under the existing owner subscription lock, and scope the restaurant/target and image to the verified account. Public reads require the current matching image URL on a published, active, unarchived restaurant; product images additionally require the enabled display setting, unarchived visible product and active unarchived category from the same restaurant. Draft, detached, deleted, hidden and foreign private images return 404. A public image, like all public menu content, can be copied by anyone once published; this is access control, not DRM. Public/private image responses use no-store. Only the public WebP response permits cross-origin embedding.
+
+No new ENV variable is required. Run `npm ci` after updating the backend because this branch adds the Sharp image processing dependency (native packages for supported Node.js platforms). Regular tests exercise real image decoding/re-encoding, content validation, HTTP authorization and visibility, simulated transaction rollback and quota contention, and repository scopes/session forwarding. The opt-in `npm run verify:publishing` additionally checks image upload, bytes persisted in Atlas, replacement, visibility and cleanup using disposable records; execute only in a configured non-production database.
