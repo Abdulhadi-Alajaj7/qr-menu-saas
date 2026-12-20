@@ -1,16 +1,23 @@
 import mongoose from 'mongoose';
 import { reference, STATUS, SUPPORTED_LOCALES } from './shared.js';
 
+export const SUPPORTED_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+
 const restaurantSchema = new mongoose.Schema({
   ownerId: reference('User'),
   name: { type: String, trim: true, required: true, maxlength: 120 },
   slug: {
     type: String, required: true, lowercase: true, trim: true,
-    minlength: 3, maxlength: 80, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+    minlength: 3, maxlength: 80, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    immutable: true
   },
   currency: {
     type: String, trim: true, uppercase: true, required: true,
-    match: /^[A-Z]{3}$/
+    validate: {
+      validator: value => SUPPORTED_CURRENCIES.has(value),
+      message: 'Unsupported currency code'
+    },
+    immutable: true
   },
   defaultLocale: {
     type: String, enum: SUPPORTED_LOCALES, required: true, default: 'ar'
@@ -23,14 +30,22 @@ const restaurantSchema = new mongoose.Schema({
       message: 'Enabled locales must be nonempty and unique'
     }
   },
-  status: { type: String, enum: STATUS, required: true, default: 'active' }
+  description: { type: String, trim: true, maxlength: 1000, default: null },
+  phone: { type: String, trim: true, maxlength: 40, default: null },
+  address: { type: String, trim: true, maxlength: 300, default: null },
+  status: { type: String, enum: STATUS, required: true, default: 'active' },
+  archivedAt: { type: Date, default: null }
 }, { timestamps: true });
 
 restaurantSchema.path('defaultLocale').validate(function (locale) {
-  return this.enabledLocales.includes(locale);
+  const enabledLocales = this instanceof mongoose.Query
+    ? this.get('enabledLocales')
+    : this.enabledLocales;
+  // Locale changes in the repository always provide the validated pair together.
+  return Array.isArray(enabledLocales) && enabledLocales.includes(locale);
 }, 'Default locale must be enabled');
 
 restaurantSchema.index({ slug: 1 }, { unique: true });
-restaurantSchema.index({ ownerId: 1, createdAt: -1 });
+restaurantSchema.index({ ownerId: 1, archivedAt: 1, createdAt: -1, _id: -1 });
 
 export const Restaurant = mongoose.model('Restaurant', restaurantSchema);
