@@ -7,12 +7,15 @@ import { createRestaurantRoutes } from './routes/restaurant.routes.js';
 import { createRestaurantService } from './services/restaurant.service.js';
 import { createMenuRoutes } from './routes/menu.routes.js';
 import { createMenuService } from './services/menu.service.js';
+import { createPublishingRoutes, createPublicMenuRoutes } from './routes/publishing.routes.js';
+import { createPublishingService } from './services/publishing.service.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, restaurantService, menuService } = {}) {
+export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service = authService ?? createAuthService({ secret: config.jwtAccessSecret });
   const restaurants = restaurantService ?? createRestaurantService();
+  const publishing = publishingService ?? createPublishingService({ publicMenuBaseUrl: config.publicMenuBaseUrl });
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -21,6 +24,10 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
   app.use('/api/v1/auth', createAuthRoutes({
     service,
     production: config.nodeEnv === 'production'
+  }));
+  app.use('/api/v1/public/menus', createPublicMenuRoutes({ publishingService: publishing }));
+  app.use('/api/v1/restaurants/:restaurantId/publishing', createPublishingRoutes({
+    authService: service, restaurantService: restaurants, publishingService: publishing
   }));
   app.use('/api/v1/restaurants/:restaurantId/menu', createMenuRoutes({
     authService: service,

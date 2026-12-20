@@ -157,3 +157,50 @@ Product creation example:
 - Public menu publishing, theme settings, QR generation, image uploads and subscription quotas are later tasks. Owner management can prepare translations in all supported locales even when a locale is currently disabled for public visitors.
 
 Default `npm test` covers route behavior using in-memory repositories, direct query-filter inspection, schema/update validation, cross-restaurant attacks and concurrent edits. Optional `npm run verify:menu` uses real Atlas in a configured development environment, creates a disposable owner and two restaurants, checks persistence and tenant isolation, then removes only the test records. Expect `MENU VERIFICATION PASSED`.
+
+## Menu publishing, appearance and QR codes
+
+The owner's publishing API is `/api/v1/restaurants/:restaurantId/publishing`. All owner requests require a Bearer access token and verified restaurant ownership.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | / | Draft/published status, availability, stable public URL and appearance settings |
+| PATCH | /settings | Partially update validated appearance and display settings |
+| POST | /publish | JSON `{}`; publish if restaurant is active with an active category and available product |
+| POST | /unpublish | JSON `{}`; disable public access |
+| GET | /qr | Download a generated 512×512 PNG QR code for the stable public URL |
+
+The optional development environment variable `PUBLIC_MENU_BASE_URL` defaults to `http://localhost:5173`; production requires the real HTTPS frontend origin, without a path, credentials, query or fragment. The stable share URL is `<PUBLIC_MENU_BASE_URL>/m/<restaurant-slug>`, never constructed from a request Host header. The React route will be implemented during frontend development; until then, the API below is usable but the QR's frontend destination is not deployed. A localhost link cannot be accessed from a different phone.
+
+Example appearance update:
+
+```json
+{
+  "template": "classic",
+  "fontStyle": "serif",
+  "primaryColor": "#1f2937",
+  "accentColor": "#0f766e",
+  "backgroundColor": "#ffffff",
+  "textColor": "#111827",
+  "logoUrl": "https://example.com/logo.png",
+  "coverImageUrl": null,
+  "showProductImages": true,
+  "showDescriptions": true,
+  "showPrices": true,
+  "showUnavailableProducts": false
+}
+```
+
+Supported templates: modern, classic, minimal; font styles: sans, serif. Colors must be six-digit hex values. Logos and covers are optional HTTPS image references (managed upload/storage remains separate). Defaults are supplied for pre-existing restaurants without settings. These settings describe appearance; the frontend will implement the actual visual layouts.
+
+Public endpoint (no authentication):
+
+```text
+GET /api/v1/public/menus/:slug?lang=tr
+```
+
+The menu returns a public restaurant profile, selected locale, appearance settings, and ordered active categories containing visible products. Draft, inactive, archived and unknown restaurants all return 404. Archived categories/products are always excluded; unavailable products are hidden unless the owner enables their display. Empty categories are omitted. Price, description and product image values are null when the respective display setting is off. Only public fields are selected/serialized; owner identity, credentials and internal data do not appear. Each category and product query includes restaurant scope, and products must reference a visible category of that same restaurant.
+
+If the requested supported language is not enabled, the restaurant's default language is used. Missing translations fall back to the default, then the first available supported translation. Unsupported or repeated language parameters return 400. Publication is idempotent; temporarily disabling a restaurant hides the menu, and activating it again restores prior publication status unless the owner unpublished it. The published menu reflects current saved edits without copying a separate snapshot. No shared caching is used, and a public per-IP rate limit is applied. Public response size is bounded at 100 active categories and 2000 visible products; larger menus return 409 instead of silently truncating. Subscription quotas will be added separately.
+
+In a configured development environment, `npm run verify:publishing` optionally verifies actual Atlas persistence with one disposable owner/restaurant and menu, checks publication, localization, public privacy, decodes the PNG to confirm the exact URL and verifies unpublish. It removes only disposable records afterward. Expect `PUBLISHING VERIFICATION PASSED`. The normal automated tests cover the HTTP flows with in-memory repositories, real QR generation/decoding, tenant query filters and schema update validation.
