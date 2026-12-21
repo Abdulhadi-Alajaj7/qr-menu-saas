@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link, NavLink, Navigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, useLocation, matchPath } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
-import { Archive, ArrowLeft, ArrowRight, Building2, CircleCheck, Gauge, LayoutDashboard, LogOut, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Store, UserRound, Wallet } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowRight, Building2, CircleCheck, Gauge, LayoutDashboard, LogOut, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Store, UserRound, Wallet, Utensils } from 'lucide-react';
 import { useLocale } from '../design-system/locale.jsx';
 import { useAnimation } from '../design-system/motion.jsx';
 import { Button, Skeleton, Status, Toast } from '../design-system/primitives.jsx';
@@ -14,6 +14,8 @@ import { ownerCopy } from './copy.js';
 import { fetchRestaurants, fetchSubscription, menuLocaleNames, restaurantError } from './data.js';
 import { ArchiveDialog, RestaurantEditor } from './RestaurantDialog.jsx';
 import './owner.css';
+import MenuWorkspace from './menu/MenuWorkspace.jsx';
+import {menuCopy} from './menu/copy.js';
 
 function useOwnerCopy(){const l=useLocale();return {...l,c:ownerCopy[l.locale],a:authCopy[l.locale]};}
 
@@ -24,7 +26,7 @@ function Sidebar({user}) {
   return <aside className="owner-sidebar">
     <div className="owner-sidebar-brand"><Brand/><p>{c.panel}</p></div>
     <nav aria-label={c.navigation} className="owner-navigation">
-      {items.map(([path,label,Icon])=><m.div key={path} {...press}><NavLink to={path} end className={({isActive})=>'owner-nav-link'+(isActive?' current':'')}><Icon size={20} aria-hidden/><span>{label}</span></NavLink></m.div>)}
+      {items.map(([path,label,Icon])=><m.div key={path} {...press}><NavLink to={path} end={path!=='/dashboard/restaurants'} className={({isActive})=>'owner-nav-link'+(isActive?' current':'')}><Icon size={20} aria-hidden/><span>{label}</span></NavLink></m.div>)}
     </nav>
     <div className="owner-sidebar-profile">
       <span className="owner-avatar" aria-hidden>{initials}</span>
@@ -62,7 +64,7 @@ function Metrics({subscription,listTotal,loading,error,onRetry}) {
 }
 
 function RestaurantCard({restaurant,onEdit,onArchive,index}) {
-  const {c}=useOwnerCopy(),{reveal,press}=useAnimation();
+  const {c,locale}=useOwnerCopy(),{reveal,press}=useAnimation();
   return <m.article className="owner-restaurant-card" {...reveal(Math.min(index,.8)*.075)}>
     <div className="owner-restaurant-top"><div className="owner-restaurant-icon"><Store size={25} strokeWidth={1.65} aria-hidden/></div><Status tone={restaurant.status==='active'?'success':'neutral'}>{c[restaurant.status]}</Status></div>
     <h3>{restaurant.name}</h3>
@@ -70,6 +72,7 @@ function RestaurantCard({restaurant,onEdit,onArchive,index}) {
     {restaurant.platformSuspendedAt&&<div className="owner-suspended"><Status tone="danger">{c.suspended}</Status></div>}
     <dl className="owner-restaurant-details"><div><dt>{c.slug}</dt><dd dir="ltr" className="owner-slug">/m/{restaurant.slug}</dd></div>
       <div><dt>{c.currency}</dt><dd dir="ltr">{restaurant.currency}</dd></div><div><dt>{c.languages}</dt><dd className="owner-lang-tags">{restaurant.enabledLocales.map(lang=><span key={lang} title={lang===restaurant.defaultLocale?c.defaultLanguage:undefined}>{menuLocaleNames[lang]}{lang===restaurant.defaultLocale&&<CircleCheck size={12} aria-label={c.defaultLanguage}/>}</span>)}</dd></div></dl>
+    <Link className="button button--primary anchor-button owner-restaurant-menu-link" to={'/dashboard/restaurants/'+restaurant.id+'/menu'}><Utensils size={17} aria-hidden/><span>{menuCopy[locale].manage}</span></Link>
     <div className="owner-restaurant-actions"><Button variant="secondary" icon={Pencil} onClick={()=>onEdit(restaurant.id)}>{c.edit}</Button>
       <m.button type="button" className="owner-archive-button" {...press} aria-label={c.archive+' '+restaurant.name} onClick={()=>onArchive(restaurant)}><Archive size={17} aria-hidden/><span>{c.archive}</span></m.button></div>
   </m.article>;
@@ -103,7 +106,9 @@ function Account({user}) {
 function DashboardShell({user}) {
   const {c,a,locale,direction}=useOwnerCopy(),{reveal,press}=useAnimation();
   const {pathname}=useLocation();
-  const view=pathname==='/dashboard'||pathname==='/dashboard/'?'overview':pathname==='/dashboard/restaurants'?'restaurants':pathname==='/dashboard/account'?'account':null;
+  const menuRoute=matchPath('/dashboard/restaurants/:restaurantId/menu',pathname);
+  const view=menuRoute?'menu':pathname==='/dashboard'||pathname==='/dashboard/'?'overview':pathname==='/dashboard/restaurants'?'restaurants':pathname==='/dashboard/account'?'account':null;
+  const viewLabel=view==='menu'?menuCopy[locale].title:c[view];
   const [filter,setFilter]=useState('all'),[page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [list,setList]=useState({loading:true,data:null,error:null});
   const [subscription,setSubscription]=useState({loading:true,data:null,error:null});
@@ -114,11 +119,11 @@ function DashboardShell({user}) {
 
   useEffect(()=>{
     if(!view)return;
-    document.title='QR Menu · '+c[view];
+    document.title='QR Menu · '+viewLabel;
     if(lastView.current!==view){mainRef.current?.focus();lastView.current=view;}
-  },[view,c]);
+  },[view,viewLabel]);
   useEffect(()=>{
-    if(view==='account'||!view)return;
+    if(!['overview','restaurants'].includes(view))return;
     const control=new AbortController();
     setList({loading:true,data:null,error:null});
     fetchRestaurants({page:queryPage,limit:queryLimit,status:queryFilter,signal:control.signal}).then(data=>{
@@ -129,7 +134,7 @@ function DashboardShell({user}) {
     return ()=>control.abort();
   },[view,queryPage,queryLimit,queryFilter,revision]);
   useEffect(()=>{
-    if(view==='account'||!view)return;
+    if(!['overview','restaurants'].includes(view))return;
     const control=new AbortController();
     setSubscription({loading:true,data:null,error:null});
     fetchSubscription(control.signal).then(data=>{if(!control.signal.aborted)setSubscription({loading:false,data,error:null});})
@@ -160,20 +165,20 @@ function DashboardShell({user}) {
     <a className="skip-link" href="#owner-main">{c.skip}</a>
     <Sidebar user={user}/>
     <div className="owner-body">
-      <header className="owner-topbar"><div className="owner-mobile-brand"><Brand/></div><div className="owner-breadcrumb"><span>{c.panel}</span><Arrow size={15} aria-hidden/><strong>{c[view]}</strong></div>
+      <header className="owner-topbar"><div className="owner-mobile-brand"><Brand/></div><div className="owner-breadcrumb"><span>{c.panel}</span><Arrow size={15} aria-hidden/><strong>{viewLabel}</strong></div>
         <div className="owner-header-actions"><LanguageControl/><Button variant="secondary" icon={LogOut} loading={signingOut} onClick={signOut}>{signingOut?a.loggingOut:a.logout}</Button></div>
       </header>
       <main id="owner-main" tabIndex={-1} ref={mainRef} className="owner-main">
         {logoutError&&<div role="alert" className="auth-alert">{a.logoutError}</div>}
-        <m.div className="owner-page-heading" key={view} {...reveal()}>
+        {view!=='menu'&&<m.div className="owner-page-heading" key={view} {...reveal()}>
           <div><h1>{view==='overview'?c.welcome+(locale==='ar'?'، ':', ')+user.name:c[view]}</h1><p>{view==='overview'?c.intro:view==='restaurants'?c.listSubtitle:a.signedIn}</p></div>
           {view!=='account'&&<Button icon={Plus} disabled={full} onClick={onAdd}>{c.add}</Button>}
-        </m.div>
+        </m.div>}
         {view==='overview'&&<>
           <OverviewHero hasRestaurants={(subscription.data?.usage.used??pagination?.total??0)>0} onAdd={onAdd} full={full}/>
           <Metrics subscription={subscription.data} listTotal={pagination?.total} loading={subscription.loading||list.loading} error={subscription.error} onRetry={refresh}/>
         </>}
-        {view!=='account'&&<>
+        {['overview','restaurants'].includes(view)&&<>
           {view==='restaurants'&&subscription.error&&<div className="owner-quota-note"><span>{c.quotaUnavailable}</span><button className="owner-inline-retry" onClick={refresh}>{c.refresh}</button></div>}
           {full&&<div className="owner-quota-note" role="status"><Gauge size={19} aria-hidden/><span>{c.quotaFull}</span></div>}
           <section className="owner-list-section" aria-busy={list.loading}>
@@ -192,6 +197,7 @@ function DashboardShell({user}) {
           </section>
         </>}
         {view==='account'&&<Account user={user}/>}
+        {view==='menu'&&<MenuWorkspace key={menuRoute.params.restaurantId} restaurantId={menuRoute.params.restaurantId}/>}
       </main>
     </div>
     {dialog?.type==='edit'&&<RestaurantEditor key={dialog.id??'new'} restaurantId={dialog.id} onClose={()=>setDialog(null)} onDone={onDone}/>}
