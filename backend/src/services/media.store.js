@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { MediaAsset, Restaurant, Product, Category } from '../models/index.js';
+import { MediaAsset, Restaurant, Product, Category, User } from '../models/index.js';
 import { createMongoSubscriptionStore } from './subscription.store.js';
 import { OBJECT_ID, publicImagePath } from '../utils/managed-image.js';
 import { MEDIA_KINDS } from '../config/media.js';
@@ -17,7 +17,7 @@ function scopedSlot({ ownerId, restaurantId, kind, targetId }) {
 const settingsField = kind => kind === 'logo' ? 'logoUrl' : 'coverImageUrl';
 
 export function createMongoMediaStore({
-  mediaModel = MediaAsset, restaurantModel = Restaurant, productModel = Product, categoryModel = Category,
+  mediaModel = MediaAsset, restaurantModel = Restaurant, productModel = Product, categoryModel = Category, userModel = User,
   subscriptionStore = createMongoSubscriptionStore()
 } = {}) {
   function targetQuery(slot, { archived = false, expected } = {}) {
@@ -82,10 +82,10 @@ export function createMongoMediaStore({
     async isPublic(asset) {
       const restaurantId = id(String(asset.restaurantId));
       const restaurant = await restaurantModel.findOne({
-        _id: restaurantId, ownerId: id(String(asset.ownerId)), archivedAt: null, status: 'active',
+        _id: restaurantId, ownerId: id(String(asset.ownerId)), archivedAt: null, status: 'active', platformSuspendedAt: null,
         publishedAt: { $type: 'date' }
       }).select('menuSettings').lean();
-      if (!restaurant) return false;
+      if (!restaurant || !await userModel.exists({ _id: id(String(asset.ownerId)), role: 'owner', status: 'active' })) return false;
       const path = publicImagePath(String(asset._id));
       if (asset.kind !== 'product') return restaurant.menuSettings?.[settingsField(asset.kind)] === path;
       if (restaurant.menuSettings?.showProductImages === false) return false;

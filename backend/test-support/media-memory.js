@@ -1,7 +1,7 @@
 import { publicImagePath } from '../src/utils/managed-image.js';
 
 // In-memory persistence substitute with serialized callbacks and rollback.
-export function memoryMediaStore(restaurants, categories, products) {
+export function memoryMediaStore(restaurants, categories, products, userRecords) {
   const assets = new Map();
   let queue = Promise.resolve();
   const copy = asset => ({ ...asset, data: Buffer.from(asset.data) });
@@ -76,7 +76,8 @@ export function memoryMediaStore(restaurants, categories, products) {
     },
     async isPublic(asset) {
       const restaurant = owned(asset.ownerId, asset.restaurantId);
-      if (!restaurant || !restaurant.publishedAt || restaurant.status !== 'active') return false;
+      if (!restaurant || !restaurant.publishedAt || restaurant.status !== 'active' || restaurant.platformSuspendedAt) return false;
+      if (userRecords && (userRecords.get(asset.ownerId)?.status !== 'active' || userRecords.get(asset.ownerId)?.role !== 'owner')) return false;
       const row = target(asset);
       if (!row || container(row, asset)[field(asset)] !== publicImagePath(asset._id)) return false;
       if (asset.kind !== 'product') return true;

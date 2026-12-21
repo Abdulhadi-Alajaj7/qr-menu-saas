@@ -5,6 +5,7 @@ import { PLAN_CODES } from '../config/plans.js';
 const subscriptionSchema = new mongoose.Schema({
   ownerId: reference('User'),
   planCode: { type: String, enum: PLAN_CODES, required: true, default: 'free' },
+  activationSource: { type: String, enum: ['free', 'mock', 'admin'] },
   periodStart: { type: Date, default: Date.now, required: true },
   periodEnd: { type: Date, default: null },
   cancelAtPeriodEnd: { type: Boolean, default: false },
@@ -13,5 +14,6 @@ const subscriptionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 subscriptionSchema.index({ ownerId: 1 }, { unique: true });
+subscriptionSchema.index({ planCode: 1, periodEnd: 1 });
 
 export const Subscription = mongoose.model('Subscription', subscriptionSchema);

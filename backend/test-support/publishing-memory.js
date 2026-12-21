@@ -1,6 +1,6 @@
 import { MAX_PUBLIC_CATEGORIES, MAX_PUBLIC_PRODUCTS } from '../src/services/publishing.store.js';
 
-export function memoryPublishingStore(restaurantRecords, categoryRecords, productRecords) {
+export function memoryPublishingStore(restaurantRecords, categoryRecords, productRecords, userRecords) {
   function owned({ ownerId, restaurantId }) {
     const item = restaurantRecords.get(restaurantId);
     return item && item.ownerId === ownerId && !item.archivedAt ? item : null;
@@ -20,7 +20,7 @@ export function memoryPublishingStore(restaurantRecords, categoryRecords, produc
     },
     async publish({ ownerId, restaurantId, now }) {
       const item = owned({ ownerId, restaurantId });
-      if (!item || item.status !== 'active' || item.publishedAt) return null;
+      if (!item || item.status !== 'active' || item.platformSuspendedAt || item.publishedAt) return null;
       item.publishedAt = now;
       item.__v++;
       return structuredClone(item);
@@ -34,7 +34,8 @@ export function memoryPublishingStore(restaurantRecords, categoryRecords, produc
     },
     async findPublished(slug) {
       const item = [...restaurantRecords.values()].find(restaurant => restaurant.slug === slug &&
-        restaurant.status === 'active' && !restaurant.archivedAt && restaurant.publishedAt instanceof Date);
+        restaurant.status === 'active' && !restaurant.archivedAt && !restaurant.platformSuspendedAt && restaurant.publishedAt instanceof Date &&
+        (!userRecords || (userRecords.get(restaurant.ownerId)?.status === 'active' && userRecords.get(restaurant.ownerId)?.role === 'owner')));
       return item ? structuredClone(item) : null;
     },
     async loadVisibleMenu({ restaurantId, showUnavailableProducts }) {

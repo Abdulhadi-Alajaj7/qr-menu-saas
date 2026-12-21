@@ -13,6 +13,7 @@ export function effectiveSubscription(account, now = Date.now()) {
   const active = paid && end && Number(end) > now;
   return {
     planCode,
+    activationSource: account?.activationSource ?? (paid ? 'mock' : 'free'),
     effectivePlanCode: active ? planCode : 'free',
     status: paid ? (active ? 'active' : 'expired') : 'free',
     periodStart: account?.periodStart ?? null,
@@ -147,7 +148,7 @@ export function createSubscriptionService({
 
         const updated = await store.updateAccount({
           ownerId, session,
-          patch: { planCode, periodStart, periodEnd, cancelAtPeriodEnd: false }
+          patch: { planCode, activationSource: 'mock', periodStart, periodEnd, cancelAtPeriodEnd: false }
         });
         if (!updated) throw new Error('Subscription update failed');
         return { ...summary(updated, now), payment: receiptDto(payment), replayed: false };

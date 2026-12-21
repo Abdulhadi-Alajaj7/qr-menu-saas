@@ -34,7 +34,7 @@ Run `npm test` from `backend`. Tests cover HTTP responses, the readiness contrac
 - Category: restaurant reference, translated name, display order.
 - Product: restaurant and category references, translated name/description, price in integer minor currency units (e.g. 2500 for 25.00 TRY), availability and display order.
 
-Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; daily menu analytics and managed media are implemented; administrator modules are upcoming.
+Core models use timestamps and tenant-related indexes. MongoDB references and indexes do not enforce tenant isolation or category ownership by themselves. All future business queries must be scoped to an authorized restaurant and product mutations must verify that the selected category belongs to that restaurant. Restaurant-specific authorization, menu settings and subscription quotas are implemented; daily menu analytics, managed media and administrator controls are implemented.
 
 Initial supported locales: Arabic, Turkish and English. Restaurants select their enabled languages. Currency is a three-letter code; validate the supported currency list and its minor units in the application layer.
 
@@ -102,7 +102,7 @@ Example creation body:
 - Owner identity is obtained from verified authentication, not the body/query. Read, update, count and archive queries all include the authenticated owner and unarchived condition. Foreign, missing and archived restaurant IDs return the same 404; invalid role returns 403. Concurrent updates use a version guard; 409 means refresh the restaurant and retry.
 - DELETE marks a restaurant inactive and archived; it does not erase data or permit slug reuse. Restore and permanent deletion are intentionally not exposed.
 - Reusable `requireOwnedRestaurant` middleware establishes restaurant context for future menu routes. Category/product repositories must also include the verified restaurant ID in their queries. Public menu routes must exclude archived and inactive restaurants.
-- Subscription limits and visual menu configuration are implemented separately; managed restaurant media is implemented; admin controls are upcoming.
+- Subscription limits and visual menu configuration are implemented separately; managed restaurant media and administrative controls are implemented.
 
 `npm test` exercises the HTTP routes, authorization with two distinct owners, request validation, concurrent update conflicts, schema constraints, and the actual query filters constructed by the repository. The default suite uses in-memory persistence substitutes. Optionally run `npm run verify:restaurants` in a configured non-production local environment to verify real Atlas queries with two disposable owners/restaurants and remove only those test records afterward. Look for `RESTAURANT VERIFICATION PASSED`.
 
@@ -291,3 +291,53 @@ The existing owner JSON endpoints continue to accept external HTTPS image URLs a
 All write-side storage/quota, attachment and replacement operations run in the same MongoDB transaction under the existing owner subscription lock, and scope the restaurant/target and image to the verified account. Public reads require the current matching image URL on a published, active, unarchived restaurant; product images additionally require the enabled display setting, unarchived visible product and active unarchived category from the same restaurant. Draft, detached, deleted, hidden and foreign private images return 404. A public image, like all public menu content, can be copied by anyone once published; this is access control, not DRM. Public/private image responses use no-store. Only the public WebP response permits cross-origin embedding.
 
 No new ENV variable is required. Run `npm ci` after updating the backend because this branch adds the Sharp image processing dependency (native packages for supported Node.js platforms). Regular tests exercise real image decoding/re-encoding, content validation, HTTP authorization and visibility, simulated transaction rollback and quota contention, and repository scopes/session forwarding. The opt-in `npm run verify:publishing` additionally checks image upload, bytes persisted in Atlas, replacement, visibility and cleanup using disposable records; execute only in a configured non-production database.
+
+## Platform administration
+
+The existing login and session system is used for administrators. Public registration always creates an owner and cannot request a role. There is no HTTP administrator creation, role promotion, account deletion, password reset or admin suspension endpoint. An authorized operator with local database credentials must create a fresh (unused email) administrator account from a trusted interactive terminal in `backend`:
+
+```bash
+npm run admin:create
+```
+
+Enter the name, new email address, and a unique password of 15–128 characters twice when prompted. Password input is hidden, is not accepted as a CLI argument, and is never logged or written to ENV. Existing owner/admin emails are rejected rather than promoted or overwritten. Use the same normal `/api/v1/auth/login` endpoint afterward; the response's role is `super_admin`. No default credentials or new ENV variables are required. Protect database/operator access: anyone with write access to the database can change roles directly.
+
+Base: `/api/v1/admin`. Every endpoint requires a valid access token and a current active `super_admin` role (not an untrusted role claim). Owner requests return 403 and anonymous requests 401. Admin API responses are no-store and rate-limited.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /overview | Owner, restaurant and active basic/pro subscription counts |
+| GET | /owners | Paginated owners, status and effective subscription |
+| GET | /owners/:ownerId | Owner detail and count of non-archived restaurants |
+| PATCH | /owners/:ownerId/status | Set account status |
+| PATCH | /owners/:ownerId/subscription | Assign manual plan entitlement |
+| GET | /restaurants | Paginated restaurants with moderation and publication state |
+| GET | /restaurants/:restaurantId | Restaurant metadata |
+| PATCH | /restaurants/:restaurantId/moderation | Suspend or clear platform moderation |
+| GET | /audit | Audit events |
+
+Paginated lists use `page` (1–10000, default 1), `limit` (1–100, default 25) and return `pagination` with totals. Owner filters: `status=active|inactive`, `search` (literal case-insensitive name/email prefix, max 100 characters). Restaurant filters: `ownerId`, `status=active|inactive`, `moderation=normal|suspended`, `archived=true|false` (default false), `search` (name/slug prefix). Audit filters: `action=owner_status_changed|restaurant_moderation_changed|subscription_assigned`, optional `targetId`. Unknown query/body fields are rejected. Responses expose only selected metadata; hashes, session/token data, binary media and internal account lock values are not returned. Overview counts are live queries rather than a transactional snapshot; `restaurants.active` is the owner-controlled status and `markedPublished` means a publication timestamp is set (not necessarily publicly available); `moderated` is a separate flag. Active subscription counts measure non-expired plan assignments, not real revenue.
+
+Mutations require a short reason (3–240 characters; never insert credentials or payment data):
+
+```json
+{"status":"inactive","reason":"Account review"}
+```
+
+An inactive owner cannot log in, refresh, or use an existing access token. Both status transitions revoke all existing sessions transactionally, so restoring an account requires fresh login. Their public menus and managed images become unavailable without deleting any records or publication timestamps. Restoring the owner makes previously published eligible menus available again. Requests already authorized or public responses already in flight may finish; cached/downloaded copies cannot be revoked. External image hosting is outside platform control. Super administrators cannot be changed by these owner-targeted endpoints.
+
+```json
+{"suspended":true,"reason":"Menu review"}
+```
+
+Restaurant moderation uses independent `platformSuspendedAt`, enforced by the public menu and managed image APIs as well as the publication action. The owner can adjust normal status and draft contents but cannot clear moderation through owner endpoints; publication is blocked while suspended. Clearing moderation restores a previously published eligible menu, unless the owner unpublished/archived it or is inactive. Archived restaurants are read-only in the admin module.
+
+```json
+{"planCode":"pro","days":30,"reason":"Manual entitlement"}
+```
+
+Manual assignment accepts a duration from 1 to 365 days for basic/pro and starts the period immediately (not an extension, refund or proration). Free omits `days` and takes effect immediately. `activationSource: "admin"` identifies a manual grant; mock payments use `"mock"`, and legacy records are inferred as free/mock. These are entitlements, not charges or receipts; production mock checkout remains disabled. Existing over-limit content remains intact according to the prior quota policy.
+
+All state-changing admin operations persist a bounded before/after audit event with actor, target, action, reason and timestamp within the same MongoDB transaction, using the existing per-owner subscription lock. If audit persistence fails, the status, moderation, session revocations or plan assignment rolls back. No-op status/moderation requests return `changed: false` and do not create duplicate audit events. Manual assignments always record a new audit event; subscription audit target ID is the owner ID. Audit has no edit/delete HTTP route; it is an application-level record, not a tamper-proof external ledger. Establish an appropriate retention and access policy for the deployment.
+
+The test suite covers permissions, operator provisioning, transaction rollback in the in-memory repository, public/menu/media suspension, old-token invalidation, manual grants, DTOs and MongoDB scope/session contracts. Optional `npm run verify:admin` runs the actual Atlas transaction paths with disposable uniquely named owner/admin accounts, menu and image; removes only these test records after finishing. Run it with a configured non-production database, and expect `ADMIN VERIFICATION PASSED`.

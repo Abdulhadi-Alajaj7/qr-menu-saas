@@ -299,12 +299,13 @@ test('Mongo public image lookup requires current attachment and same-tenant publ
   const chain = value => ({ select() { return this; }, lean: async () => value });
   const store = createMongoMediaStore({
     restaurantModel: { findOne(filter) { calls.push(['restaurant', filter]); return chain({ menuSettings: settings }); } },
+    userModel: { exists: async () => ({ _id: ownerId }) },
     productModel: { findOne(filter) { calls.push(['product', filter]); return chain({ categoryId }); } },
     categoryModel: { exists(filter) { calls.push(['category', filter]); return Promise.resolve({ _id: categoryId }); } },
     mediaModel: { findOne(filter) { calls.push(['media', filter]); return { select: async () => ({ data: Buffer.from('bytes') }) }; } }
   });
   assert.equal(await store.isPublic(asset), true);
-  assert.deepEqual(calls[0][1], { _id: restaurantId, ownerId, archivedAt: null, status: 'active', publishedAt: { $type: 'date' } });
+  assert.deepEqual(calls[0][1], { _id: restaurantId, ownerId, archivedAt: null, status: 'active', platformSuspendedAt: null, publishedAt: { $type: 'date' } });
   assert.deepEqual(calls[1][1], { _id: targetId, restaurantId, archivedAt: null, imageUrl: path, isAvailable: true });
   assert.deepEqual(calls[2][1], { _id: categoryId, restaurantId, archivedAt: null, isActive: true });
   assert.deepEqual(await store.readBytes(asset), Buffer.from('bytes'));

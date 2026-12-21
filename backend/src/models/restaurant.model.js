@@ -36,6 +36,8 @@ const restaurantSchema = new mongoose.Schema({
   address: { type: String, trim: true, maxlength: 300, default: null },
   status: { type: String, enum: STATUS, required: true, default: 'active' },
   archivedAt: { type: Date, default: null },
+  // Independent of owner-controlled active/inactive status.
+  platformSuspendedAt: { type: Date, default: null },
   publishedAt: { type: Date, default: null },
   menuSettings: { type: menuSettingsSchema, default: () => ({}) }
 }, { timestamps: true });
@@ -49,6 +51,7 @@ restaurantSchema.path('defaultLocale').validate(function (locale) {
 }, 'Default locale must be enabled');
 
 restaurantSchema.index({ slug: 1 }, { unique: true });
+restaurantSchema.index({ archivedAt: 1, createdAt: -1, _id: -1 });
 restaurantSchema.index({ ownerId: 1, archivedAt: 1, createdAt: -1, _id: -1 });
 
 export const Restaurant = mongoose.model('Restaurant', restaurantSchema);

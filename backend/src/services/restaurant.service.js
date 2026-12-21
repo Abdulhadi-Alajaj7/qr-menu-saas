@@ -17,6 +17,7 @@ function serialized(restaurant) {
     phone: restaurant.phone ?? null,
     address: restaurant.address ?? null,
     status: restaurant.status,
+    platformSuspendedAt: restaurant.platformSuspendedAt ?? null,
     createdAt: restaurant.createdAt,
     updatedAt: restaurant.updatedAt
   };

@@ -15,9 +15,11 @@ import { createAnalyticsRoutes } from './routes/analytics.routes.js';
 import { createAnalyticsService } from './services/analytics.service.js';
 import { createMediaUploadRoutes, createOwnedMediaRoutes, createPublicMediaRoutes } from './routes/media.routes.js';
 import { createMediaService } from './services/media.service.js';
+import { createAdminRoutes } from './routes/admin.routes.js';
+import { createAdminService } from './services/admin.service.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService, analyticsService, mediaService } = {}) {
+export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService, analyticsService, mediaService, adminService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service = authService ?? createAuthService({ secret: config.jwtAccessSecret });
   const restaurants = restaurantService ?? createRestaurantService();
@@ -27,6 +29,7 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
   });
   const analytics = analyticsService ?? createAnalyticsService();
   const media = mediaService ?? createMediaService();
+  const admin = adminService ?? createAdminService();
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -36,6 +39,7 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     service,
     production: config.nodeEnv === 'production'
   }));
+  app.use('/api/v1/admin', createAdminRoutes({ authService: service, adminService: admin }));
   app.use('/api/v1/subscriptions', createSubscriptionRoutes({ authService: service, subscriptionService: subscriptions }));
   app.use('/api/v1/media', createOwnedMediaRoutes({ authService: service, mediaService: media }));
   app.use('/api/v1/public/media', createPublicMediaRoutes({ mediaService: media }));
