@@ -55,7 +55,7 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 
 - Open `/login` or `/register`; the landing navigation exposes both. Run the existing backend on port 5000 in a separate terminal, with its configured MongoDB Atlas and JWT environment. No new frontend environment variables are required.
 - Both forms use the existing forest/ivory palette, localized typography, staged visual entry, interactive buttons, password visibility and inline validation. All motion respects reduced-motion preferences. Password rules follow the backend (15–128 Unicode code points on registration).
-- Owners are redirected to `/dashboard`; platform administrators to `/admin`. The owner workspace now includes live restaurant management; the admin workspace remains an authenticated account shell until its own branch.
+- Owners are redirected to `/dashboard`; platform administrators to `/admin`. The owner workspace includes live restaurant management; the administrator workspace includes protected platform administration.
 - Redux Toolkit owns session state in memory; Axios uses a separate cookie transport and a protected same-origin client. Auth and workspace UI are loaded on demand. BroadcastChannel and Web Locks synchronize browser tabs when supported, without broadcasting credentials.
 - No invented dashboard data, password-reset endpoint or public admin registration. On network failure, show an actionable message instead of claiming successful authentication or logout.
 
@@ -103,6 +103,14 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Simulated checkout is enabled only when the server catalog reports `mockCheckoutEnabled: true` (the backend forbids it in production). Confirm each action; choosing a different paid plan starts a new period, while renewing the same active plan extends it. The client keeps the logical checkout reference per owner in localStorage and memory so a lost response can be retried without extending the period twice. No credentials are stored there; if browser storage is blocked, the reference lasts only until the page is closed/reloaded.
 - A successful mock receipt is explicitly labelled simulated. After confirmation, refresh the actual subscription and quota. Ending an active plan schedules its end at the existing period expiry; no immediate downgrade, real charge or refund is implied. In production an administrator assigns entitlement manually.
 - No new frontend variables or dependencies. The isolated browser fixture enables mock checkout exclusively for tests; customer Atlas data is untouched.
+
+## Platform administrator (branch 10)
+
+- `/admin` is restricted to the `super_admin` role. Its overview uses real counts (owners, live/archived restaurant records, moderation, publication marks and paid entitlements) from the backend. A publication mark is not a guarantee of public availability, and entitlements are not revenue.
+- Search owner and restaurant records by literal prefix using server-side filters and pagination. Open the owner detail to review effective/assigned plan, period, activation source and restaurant count; filter restaurants or audit events by the record ID. Restaurant records expose owner-set status separately from platform moderation; archived records cannot be modified.
+- Deactivate/reactivate an owner, restrict/restore a restaurant, or manually assign free/basic/pro entitlement (paid duration 1–365 days). Each write has an explicit confirmation with a required 3–240-character reason and the exact target. Backend authorization, transaction and session revocation remain authoritative. Manual assignment replaces the existing entitlement, without payment or refund. Ambiguous responses require closing and refreshing the record and audit log instead of automatically resubmitting.
+- The audit log is server-paginated, filterable by action/target, with actor and target identifiers, reasons, dates and before/after values. No credentials or private session data are displayed. The accessible animated dashboard supports Turkish, Arabic, English, mobile/desktop and reduced motion.
+- No public administrator registration. Provision an administrator using the existing backend `npm run admin:create` command; do not use fixture credentials outside browser tests. No new backend variables or production dependencies.
 
 ## Auth state
 
