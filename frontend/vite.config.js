@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const testPort = process.env.QR_MENU_TEST_API_PORT;
+const apiTarget = testPort === '5051' ? 'http://127.0.0.1:5051' : 'http://127.0.0.1:5000';
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
@@ -9,7 +12,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:5000',
+        target: apiTarget,
         changeOrigin: false,
       },
     },
@@ -17,7 +20,7 @@ export default defineConfig({
   preview: {
     strictPort: true,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:5000', changeOrigin: false },
+      '/api': { target: apiTarget, changeOrigin: false },
     },
   },
 });

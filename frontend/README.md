@@ -1,6 +1,6 @@
 # Frontend — design system and integration handoff
 
-Branch 02 adds the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; auth, onboarding and real restaurant management are still later branches. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+Branch 02 added the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; branch 03 implements real authentication and protected account workspaces; restaurant onboarding and management are still later branches. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
 
 ## Run locally
 
@@ -15,12 +15,13 @@ npm run dev
 The dev server is explicitly configured to show `http://localhost:5173` and uses strict port 5173. The root URL now shows the landing page; open `http://localhost:5173/design-system` for component/motion exploration. The landing page and demo work without a database or environment file; starting the backend on port 5000 enables the live (provisional) plan catalog. If the API is unavailable, the page displays sample limits without inventing confirmed prices and offers a retry. For a production preview and the browser tests:
 
 ```bash
+npm ci --prefix ../backend
 npm run build
 npm run test:install
 npm test
 ```
 
-The frontend CI job installs Chromium and tests the production build independently of the backend. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, and accessibility scans.
+The frontend CI job installs Chromium and tests the production build against the existing Express authentication service, using an isolated in-memory repository with a generated test secret. The fixture listens on 5051 and the production preview on 4173; tests do not read a real backend .env or contact Atlas. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, accessibility scans, real registration/login/refresh/logout, role redirects, cookie rotation, cross-tab synchronization, and simulated network/authorization errors.
 
 ## Visual system
 
@@ -33,14 +34,14 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Feedback: 160ms; transitions: 320ms; entrance: 560ms. Standard easing: cubic-bezier(.22,1,.36,1). Spring interactions use stiffness 360, damping 28 and mass .7. See `src/design-system/motion.jsx`.
 - Use short, purposeful opacity/transform choreography for entry, state change and button feedback. Avoid animating layout or blocking interaction for animation. The preview demonstrates staged dashboard entry and graph growth, confirmation cards, a temporary shimmer skeleton, and notification transitions.
 - Respect both the OS reduced-motion setting and the user's persisted in-app preference. Neither information nor actions depend on motion. Do not override an OS reduced-motion request.
-- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. The landing page is now implemented. Actual dashboard analytics, API-driven auth and the public restaurant-slug route begin in later branches.
+- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. The landing page is now implemented. API-driven auth is implemented. Actual dashboard analytics and the public restaurant-slug route begin in later branches.
 
 ## Landing page (branch 02)
 
 - Responsive marketing experience with staged headline reveal, image and phone entrance, finite QR-scan sweep, pointer-responsive depth, staggered section reveals, scroll progress, interactive menu category transitions and FAQ accordion.
 - Replay the hero animation with **Animasyonu yeniden oynat** (Turkish) / **Replay animation** (English). The footer preference and OS reduced-motion choice remain authoritative. The illustrative QR icon is not a scannable restaurant QR; the working demo can be opened by clicking the demo CTA.
 - Generated original restaurant food photography is bundled as optimized WebP assets, with a smaller image used in the phone/menu preview. All fonts and imagery are self-hosted.
-- The sample restaurant, dish descriptions and prices are fictional. The public plans API includes provisional demo amounts only, not actual commercial pricing or checkout. Do not add fake sign-up or purchase CTAs before the corresponding functionality exists.
+- The sample restaurant, dish descriptions and prices are fictional. The public plans API includes provisional demo amounts only, not actual commercial pricing or checkout. Sign-up and login are wired; purchases are not yet wired.
 - React Router provides the landing, design-studio and friendly not-found routes; production static hosting must serve the SPA entry for frontend routes and forward `/api` to the backend.
 
 ## Integration architecture
@@ -50,12 +51,20 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Use separate experiences for the public marketing website, restaurant owner dashboard, public menu, and platform administrator dashboard. Navigation and permissions follow the current authenticated role; do not rely on frontend guards alone.
 - Support Arabic (RTL), Turkish and English. Design for phones first in customer menus, and accessible desktop/mobile administration. No visual branding or commercial pricing is finalized here.
 
+## Authentication (branch 03)
+
+- Open `/login` or `/register`; the landing navigation exposes both. Run the existing backend on port 5000 in a separate terminal, with its configured MongoDB Atlas and JWT environment. No new frontend environment variables are required.
+- Both forms use the existing forest/ivory palette, localized typography, staged visual entry, interactive buttons, password visibility and inline validation. All motion respects reduced-motion preferences. Password rules follow the backend (15–128 Unicode code points on registration).
+- Owners are redirected to `/dashboard`; platform administrators to `/admin`. These initial workspaces display the authenticated account and allow verification and logout; actual management tools follow in branch 04 and later.
+- Redux Toolkit owns session state in memory; Axios uses a separate cookie transport and a protected same-origin client. Auth and workspace UI are loaded on demand. BroadcastChannel and Web Locks synchronize browser tabs when supported, without broadcasting credentials.
+- No invented dashboard data, password-reset endpoint or public admin registration. On network failure, show an actionable message instead of claiming successful authentication or logout.
+
 ## Auth state
 
 1. `POST /api/v1/auth/register` with name, email and password creates an owner. `POST /api/v1/auth/login` accepts email and password for either role. Both return `{user, accessToken, expiresIn}` and an HttpOnly refresh cookie. Keep the access token in memory, not localStorage; the server controls privileges.
 2. Protected calls send `Authorization: Bearer <accessToken>`. On reload, restore the session with a single `POST /api/v1/auth/refresh` request, JSON body `{}`, header `X-Requested-With: XMLHttpRequest`, and same-origin cookies. It rotates the refresh cookie.
 3. For an expired/invalid access token on protected requests only, attempt refresh once, then retry with the new token. Coalesce simultaneous refresh requests, including across tabs when practical: replay of a consumed refresh cookie revokes its session. Never auto-refresh a failed login/register/refresh/logout or retry 403s.
-4. `POST /api/v1/auth/logout` uses the same JSON/header convention (and current Bearer token if available), then clear memory state. Logout and suspension invalidate sessions on the server. A failed refresh returns to unauthenticated state.
+4. `POST /api/v1/auth/logout` uses the same JSON/header convention (and current Bearer token if available), then clear memory state. Logout and suspension invalidate sessions on the server. A refresh rejected with 401 returns to unauthenticated state; temporary network/service failure shows a retryable unavailable state.
 5. A 403 means insufficient role/permission or disabled action, not an expired token. Owner and admin routes are distinct. Create the first real administrator using `npm run admin:create` in the backend terminal, never via a public signup form.
 
 ## API wiring checklist
