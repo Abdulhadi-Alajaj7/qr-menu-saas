@@ -1,4 +1,4 @@
-import { Restaurant, Category, Product } from '../models/index.js';
+import { Restaurant, Category, Product, User } from '../models/index.js';
 
 export const MAX_PUBLIC_CATEGORIES = 100;
 export const MAX_PUBLIC_PRODUCTS = 2000;
@@ -18,7 +18,7 @@ function tenant(restaurantId) {
 }
 
 export function createMongoPublishingStore({
-  restaurantModel = Restaurant, categoryModel = Category, productModel = Product
+  restaurantModel = Restaurant, categoryModel = Category, productModel = Product, userModel = User
 } = {}) {
   return {
     findOwned: scope => restaurantModel.findOne(ownerScope(scope)).lean(),
@@ -33,7 +33,7 @@ export function createMongoPublishingStore({
     ).lean(),
 
     publish: ({ ownerId, restaurantId, now }) => restaurantModel.findOneAndUpdate(
-      { ...ownerScope({ ownerId, restaurantId }), status: 'active', publishedAt: null },
+      { ...ownerScope({ ownerId, restaurantId }), status: 'active', platformSuspendedAt: null, publishedAt: null },
       { $set: { publishedAt: now }, $inc: { __v: 1 } },
       { returnDocument: 'after', runValidators: true }
     ).lean(),
@@ -44,9 +44,13 @@ export function createMongoPublishingStore({
       { returnDocument: 'after', runValidators: true }
     ).lean(),
 
-    findPublished: slug => restaurantModel.findOne({
-      slug, status: 'active', archivedAt: null, publishedAt: { $type: 'date' }
-    }).select('name slug currency defaultLocale enabledLocales description phone address menuSettings publishedAt status').lean(),
+    async findPublished(slug) {
+      const restaurant = await restaurantModel.findOne({
+        slug, status: 'active', archivedAt: null, platformSuspendedAt: null, publishedAt: { $type: 'date' }
+      }).select('name slug currency defaultLocale enabledLocales description phone address menuSettings publishedAt status ownerId').lean();
+      if (!restaurant || !await userModel.exists({ _id: restaurant.ownerId, role: 'owner', status: 'active' })) return null;
+      return restaurant;
+    },
 
     async loadVisibleMenu({ restaurantId, showUnavailableProducts }) {
       const scope = tenant(restaurantId);

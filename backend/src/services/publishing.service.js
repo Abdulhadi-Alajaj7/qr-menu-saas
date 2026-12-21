@@ -9,6 +9,7 @@ import {
 const missing = () => new ApiError(404, 'RESTAURANT_NOT_FOUND', 'Restaurant not found');
 const menuMissing = () => new ApiError(404, 'MENU_NOT_FOUND', 'Menu not available');
 const inactive = () => new ApiError(409, 'RESTAURANT_INACTIVE', 'Activate the restaurant before publishing');
+const suspended = () => new ApiError(409, 'RESTAURANT_PLATFORM_SUSPENDED', 'Restaurant is restricted by the platform');
 const notReady = () => new ApiError(409, 'MENU_NOT_READY', 'An active category with at least one available product is required');
 
 function verifyCapacity({ categories, products }) {
@@ -81,8 +82,9 @@ export function createPublishingService({
   function publishingDto(restaurant) {
     return {
       isPublished: Boolean(restaurant.publishedAt),
-      publiclyAvailable: Boolean(restaurant.publishedAt && restaurant.status === 'active' && !restaurant.archivedAt),
+      publiclyAvailable: Boolean(restaurant.publishedAt && restaurant.status === 'active' && !restaurant.archivedAt && !restaurant.platformSuspendedAt),
       publishedAt: restaurant.publishedAt ?? null,
+      platformSuspendedAt: restaurant.platformSuspendedAt ?? null,
       publicUrl: publicUrl(restaurant.slug),
       settings: resolvedMenuSettings(restaurant.menuSettings)
     };
@@ -110,6 +112,7 @@ export function createPublishingService({
 
     async publish(ownerId, restaurantId) {
       const restaurant = await readOwned(ownerId, restaurantId);
+      if (restaurant.platformSuspendedAt) throw suspended();
       if (restaurant.status !== 'active') throw inactive();
       if (restaurant.publishedAt) return publishingDto(restaurant);
       const settings = resolvedMenuSettings(restaurant.menuSettings);
@@ -119,6 +122,7 @@ export function createPublishingService({
       const updated = await store.publish({ ownerId, restaurantId, now: new Date(clock()) });
       if (updated) return publishingDto(updated);
       const current = await readOwned(ownerId, restaurantId);
+      if (current.platformSuspendedAt) throw suspended();
       if (current.status !== 'active') throw inactive();
       if (current.publishedAt) return publishingDto(current);
       throw new ApiError(409, 'MENU_CHANGED', 'Menu changed; retry publication');

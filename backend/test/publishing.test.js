@@ -286,9 +286,9 @@ test('Mongo publishing store scopes owner mutations and filters public restauran
   assert.deepEqual(calls[0][2], scope);
   assert.deepEqual(calls[1][2], scope);
   assert.deepEqual(calls[1][3].$set, { 'menuSettings.primaryColor': '#000000' });
-  assert.deepEqual(calls[2][2], { ...scope, status: 'active', publishedAt: null });
+  assert.deepEqual(calls[2][2], { ...scope, status: 'active', platformSuspendedAt: null, publishedAt: null });
   assert.deepEqual(calls[3][2], scope);
-  assert.deepEqual(calls[4][2], { slug: 'cafe-a', status: 'active', archivedAt: null, publishedAt: { $type: 'date' } });
+  assert.deepEqual(calls[4][2], { slug: 'cafe-a', status: 'active', archivedAt: null, platformSuspendedAt: null, publishedAt: { $type: 'date' } });
   assert.deepEqual(calls[5][2], { restaurantId, archivedAt: null, isActive: true });
   assert.deepEqual(calls[6], ['category', 'limit', MAX_PUBLIC_CATEGORIES + 1]);
   assert.deepEqual(calls[7][2], { restaurantId, archivedAt: null, categoryId: { $in: [categoryId] }, isAvailable: true });
