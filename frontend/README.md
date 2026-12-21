@@ -1,6 +1,6 @@
 # Frontend — design system and integration handoff
 
-Branch 02 added the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; branch 03 implements real authentication and protected account workspaces; branch 04 adds the live restaurant owner dashboard and restaurant management. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+Branch 02 added the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; branch 03 implements real authentication and protected account workspaces; branch 04 adds the live restaurant owner dashboard and restaurant management; branch 05 adds live category and product management. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ npm run test:install
 npm test
 ```
 
-The frontend CI job installs Chromium and tests the production build against the existing Express authentication service, using isolated in-memory auth, restaurant and subscription repositories with a generated test secret. The fixture listens on 5051 and the production preview on 4173; tests do not read a real backend .env or contact Atlas. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, accessibility scans, real registration/login/refresh/logout, role redirects, cookie rotation, cross-tab synchronization, simulated network/authorization errors, actual restaurant CRUD/archive, tenant isolation, quotas, status filtering, localized owner layouts and dialog accessibility.
+The frontend CI job installs Chromium and tests the production build against the existing Express authentication service, using isolated in-memory auth, restaurant, menu and subscription repositories with a generated test secret. The fixture listens on 5051 and the production preview on 4173; tests do not read a real backend .env or contact Atlas. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, accessibility scans, real registration/login/refresh/logout, role redirects, cookie rotation, cross-tab synchronization, simulated network/authorization errors, actual restaurant CRUD/archive, tenant isolation, quotas, status filtering, localized owner layouts and dialog accessibility, plus real category/product CRUD, translations, exact minor-unit pricing, pagination, archive recovery, quotas and cross-owner rejection.
 
 ## Visual system
 
@@ -64,8 +64,15 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - `/dashboard` is the animated overview with real restaurant counts, effective plan, used capacity and available slots from the backend. `/dashboard/restaurants` lists the signed-in owner's restaurants with status filtering and server pagination; `/dashboard/account` verifies and displays the account. All routes require the owner role.
 - Create restaurants, edit their profile and status, and archive only after confirmation. Creation explicitly requires a stable Latin-character slug and currency; edit forms read the latest restaurant and never send immutable slug/currency. The default menu language must be enabled.
 - An active restaurant is not necessarily a published menu. Platform suspension is shown independently. Menu links displayed as text are future public URLs, not wired public-menu navigation yet.
-- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management, publishing/QR, analytics and checkout follow in later branches.
+- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management is now implemented; publishing/QR, analytics and checkout follow in later branches.
 - The existing backend environment is sufficient; no new frontend environment variables. Browser fixture exercises real Express routes with isolated auth, restaurant and subscription repositories.
+
+## Menu management (branch 05)
+
+- Open **Manage menu** on a restaurant card to access the protected `/dashboard/restaurants/:restaurantId/menu` workspace. Category and product lists use the real API, status/category filters and server pagination.
+- Add, edit or archive categories and products. The editor retains Arabic, Turkish and English translations, validates at least one localized name, accepts minor-unit-exact prices in the restaurant currency, and handles product availability and sort order. Category archiving does not delete products; move them to an active category to restore eligibility for publication.
+- Usage cards show the real plan limits. All writes require server authorization and respect quota/conflict responses. Images support external HTTPS URLs; existing managed images can be previewed with authenticated requests and preserved. Actual image uploading, appearance controls, publishing and QR delivery are later work.
+- Responsive lists, cards and dialogs share the platform's visual/motion system and respect reduced-motion preferences. No new dependencies or frontend environment variables are needed.
 
 ## Auth state
 

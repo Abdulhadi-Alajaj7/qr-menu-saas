@@ -7,7 +7,7 @@ import { useLocale } from '../design-system/locale.jsx';
 import { ownerCopy } from './copy.js';
 import { currencies, menuLocales, menuLocaleNames, initialRestaurant, slugFromName, validateRestaurant, readRestaurant, saveRestaurant, archiveRestaurant, restaurantError } from './data.js';
 
-function Modal({ title, children, busy, onClose, icon:Icon=Store, compact=false }) {
+export function Modal({ title, children, busy, onClose, icon:Icon=Store, compact=false }) {
   const ref=useRef(null);
   const titleId=useId(), {locale}=useLocale(), c=ownerCopy[locale], {reduced}=useAnimation();
   useEffect(()=>{
@@ -29,7 +29,7 @@ function Modal({ title, children, busy, onClose, icon:Icon=Store, compact=false 
   </dialog>;
 }
 
-function FormField({label,hint,error,children}) {
+export function FormField({label,hint,error,children}) {
   const id=useId();
   return <div className="owner-field"><label htmlFor={id}>{label}</label>{children({id,'aria-invalid':error?true:undefined,'aria-describedby':hint||error?id+'-hint':undefined})}
     {(error||hint)&&<p id={id+'-hint'} className={error?'owner-field-error':'owner-hint'}>{error||hint}</p>}</div>;
