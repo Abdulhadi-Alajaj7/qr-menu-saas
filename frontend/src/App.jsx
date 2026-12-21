@@ -263,6 +263,7 @@ function MotionStudio() {
 
 export default function App() {
   const { t, direction } = useLocale();
+  useEffect(() => { document.title = `QR Menu · ${t.studio}`; document.querySelector("meta[name=description]")?.setAttribute("content", t.systemDescription); }, [t]);
   const { reveal } = useAnimation();
   const [replay, setReplay] = useState(0);
   const [message, setMessage] = useState(null);
