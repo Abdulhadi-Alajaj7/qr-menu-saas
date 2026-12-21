@@ -1,6 +1,39 @@
-# Frontend implementation handoff
+# Frontend — design system and integration handoff
 
-The frontend starts in the next phase. This directory is intentionally not a React application yet; the backend API is the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+Branch 01 establishes the React frontend and an interactive design studio. It is a **preview**, not a real restaurant dashboard, public landing page, or live API integration. All dashboard figures are explicitly illustrative. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+
+## Run locally
+
+Use Node.js 22.12+ (Node 22 LTS recommended) or Node 24+.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL Vite prints (normally `http://localhost:5173`). The design preview requires no database or environment file. For a production preview and the browser tests:
+
+```bash
+npm run build
+npm run test:install
+npm test
+```
+
+The frontend CI job installs Chromium and tests the production build independently of the backend. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, and accessibility scans.
+
+## Visual system
+
+The working wordmark is QR Menu, not a finalized commercial brand. The five brand colors are forest (#102D26), emerald (#167D62), mint (#D8F0E3), ivory (#F8F7F3) and honey (#E8AD57). The actual text, error, warning, focus, surface and border colors are semantic tokens in `src/design-system/tokens.css`; use these rather than hard-coding new brand colors. Tailwind CSS v4 exposes the brand tokens to utilities. Typography is locally bundled Manrope, Newsreader and Noto Sans Arabic; no third-party font requests occur at runtime. The default preview locale is Arabic and the preference is stored locally. All future localized copy should be keyed by locale; use logical CSS properties for RTL.
+
+Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rather than styling one-off copies. Buttons have physical press response; errors are associated with inputs; native modal dialogs support Escape, focus containment and focus restoration. Preview save is simulated and does not send requests.
+
+### Motion direction
+
+- Feedback: 160ms; transitions: 320ms; entrance: 560ms. Standard easing: cubic-bezier(.22,1,.36,1). Spring interactions use stiffness 360, damping 28 and mass .7. See `src/design-system/motion.jsx`.
+- Use short, purposeful opacity/transform choreography for entry, state change and button feedback. Avoid animating layout or blocking interaction for animation. The preview demonstrates staged dashboard entry and graph growth, confirmation cards, a temporary shimmer skeleton, and notification transitions.
+- Respect both the OS reduced-motion setting and the user's persisted in-app preference. Neither information nor actions depend on motion. Do not override an OS reduced-motion request.
+- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. Real marketing, route transitions, actual dashboard analytics and API-driven auth begin in later branches.
 
 ## Integration architecture
 
