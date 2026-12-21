@@ -80,7 +80,14 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Save or discard design changes before publishing or unpublishing. Logo and cover upload/replace/remove actions are saved independently and immediately. The product photo button works after product creation; the server processes raw JPEG, PNG or WebP files (maximum 5 MiB input, optimized WebP output). Asset deletion and replacement use the server's attachment checks; unpublished images are previewed privately via temporary object URLs.
 - Publication status is authoritative from the backend. The server rejects an empty/inactive/restricted menu. Publishing exposes the actual `/m/:slug` customer route, without login; its enabled-language selector, category links, price/description/image toggles and unavailable-product setting use the public API. Unpublishing makes that route unavailable, without deleting menu data.
 - Copy the stable link or download the server-generated 512px PNG QR. It encodes the configured `PUBLIC_MENU_BASE_URL` plus the restaurant slug; localhost only works on the machine running the frontend. For customer smartphones use a deployed or accessible network origin in that existing backend ENV variable, then restart the backend. A QR download is not proof of publication.
-- No new dependency or ENV setting is required for local development. Actual image storage uses the existing Atlas backend; automated tests use isolated in-memory repositories with real image normalization and QR generation, not your Atlas data. Customer-facing navigation, search and presentation refinements are later work.
+- No new dependency or ENV setting is required for local development. Actual image storage uses the existing Atlas backend; automated tests use isolated in-memory repositories with real image normalization and QR generation, not your Atlas data. Customer-facing navigation, search and presentation refinements are implemented in branch 07.
+
+## Customer menu discovery (branch 07)
+
+- Public route `/m/:slug`: a responsive restaurant identity, full-color cover, sticky search and category filters, item count, loading skeleton, friendly empty and retry states. All menu data comes from the public API.
+- Search is accent/diacritic insensitive in Turkish, Arabic and English, using only the visible localized names, categories and descriptions. Category filtering, search and dish details are local interactions, not new menu requests. Locale changes reload the selected language and reset discovery.
+- Tap a dish to open its accessible detail dialog (bottom sheet on phones, centered on desktop). The detail respects the same price, description, photo and availability controls as the card, including hidden descriptions in search. Closing restores focus; Escape works. No order or payment functionality is implied.
+- The private, bounded owner preview shares the renderer, including filters and details, without public menu reads. Category transitions, responsive hover/press feedback and detail entrance honor both in-app and OS reduced-motion preferences. No new ENV or dependency.
 
 ## Auth state
 

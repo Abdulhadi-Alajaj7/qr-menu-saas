@@ -68,7 +68,7 @@ function PreviewPanel({restaurant,settings,state,onRetry}){
     <m.div className="pub-device" layout={false} style={{maxWidth:device==='mobile'?380:660}} transition={{duration:.24}}>
       <div className="pub-device-top" aria-hidden><span/><span/><span/></div>
       {state.loading?<div className="pub-preview-loading" role="status"><Skeleton/><Skeleton/><span>{c.loading}</span></div>:state.error?<div className="pub-preview-loading"><p role="alert">{c.previewError}</p><Button variant="secondary" onClick={onRetry}>{c.retry}</Button></div>:
-       <MenuSurface restaurant={restaurant} settings={settings} categories={groups} locale={locale} preview={true} loadPrivate={loadManagedPreview}/>}
+       <MenuSurface key={locale} restaurant={restaurant} settings={settings} categories={groups} locale={locale} preview={true} loadPrivate={loadManagedPreview}/>}
     </m.div>
   </div>
  </m.section>;

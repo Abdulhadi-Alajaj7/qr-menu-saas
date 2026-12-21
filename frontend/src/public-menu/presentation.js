@@ -4,6 +4,27 @@ export const customerCopy={
  en:{menu:'Menu',language:'Menu language',empty:'No dishes are listed yet.',unavailable:'Currently unavailable',notFound:'This menu is not available right now.',notFoundHelp:'The restaurant may not have published it yet, or may have temporarily closed it.',failed:'Could not load the menu.',retry:'Try again',loading:'Loading menu…',contact:'Contact',categories:'Categories',skip:'Skip to menu',powered:'Served with QR Menu'},
  ar:{menu:'المنيو',language:'لغة المنيو',empty:'لم تُضف أصناف إلى المنيو بعد.',unavailable:'غير متاح حالياً',notFound:'هذا المنيو غير متاح حالياً.',notFoundHelp:'قد يكون المطعم لم ينشر المنيو بعد أو أغلقه مؤقتاً.',failed:'تعذّر تحميل المنيو.',retry:'حاول مجدداً',loading:'جارٍ تحميل المنيو…',contact:'التواصل',categories:'الأقسام',skip:'الانتقال إلى المنيو',powered:'يعمل بواسطة QR Menu'}
 };
+const discoveryCopy={
+ tr:{search:'Ürün veya kategori ara',clear:'Aramayı temizle',all:'Tümü',results:'ürün',noResults:'Aradığın ürün bulunamadı.',reset:'Tüm menüyü göster',details:'Ürün detayları',close:'Kapat',available:'Mevcut',rate:'Çok fazla istek. Biraz sonra tekrar dene.'},
+ en:{search:'Search dishes or categories',clear:'Clear search',all:'All',results:'items',noResults:'No matching dishes.',reset:'Show the full menu',details:'Dish details',close:'Close',available:'Available',rate:'Too many requests. Please try again shortly.'},
+ ar:{search:'ابحث عن صنف أو قسم',clear:'مسح البحث',all:'الكل',results:'أصناف',noResults:'لا توجد أصناف مطابقة.',reset:'عرض المنيو بالكامل',details:'تفاصيل الصنف',close:'إغلاق',available:'متاح',rate:'طلبات كثيرة. حاول مجدداً بعد قليل.'}
+};
+for(const lang of Object.keys(customerCopy))Object.assign(customerCopy[lang],discoveryCopy[lang]);
+
+// Search only the localized, visible fields, without network requests.
+export function normalizeSearch(value){
+ return String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/ı/g,'i').replace(/ـ/g,'').replace(/ى/g,'ي').trim().replace(/\s+/g,' ');
+}
+export function indexMenu(categories,settings){
+ return categories.map(group=>({...group,products:group.products.filter(p=>settings.showUnavailableProducts!==false||p.isAvailable).map(product=>({
+  product,search:normalizeSearch([group.name,product.name,settings.showDescriptions?product.description:''].filter(Boolean).join(' '))
+ }))})).filter(group=>group.products.length);
+}
+export function filterMenu(index,query,categoryId){
+ const words=normalizeSearch(query).split(' ').filter(Boolean);
+ return index.filter(group=>!categoryId||group.id===categoryId).map(group=>({...group,products:group.products.filter(p=>words.every(word=>p.search.includes(word))).map(p=>p.product)})).filter(group=>group.products.length);
+}
+
 export const managedImage=/^\/api\/v1\/public\/media\/([a-f0-9]{24})$/;
 export function validImage(path){
  if(typeof path!=='string'||path.length>2048)return false;
