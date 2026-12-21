@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { LazyMotion, MotionConfig, domAnimation, useReducedMotion } from 'motion/react';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 
 const MotionContext = createContext(null);
 const storageKey = 'qr-menu.reduce-motion';
@@ -9,7 +9,16 @@ export const curves = { standard: [0.22, 1, 0.36, 1], exit: [0.4, 0, 1, 1] };
 export const spring = { type: 'spring', stiffness: 360, damping: 28, mass: 0.7 };
 
 export function AnimationProvider({ children }) {
-  const systemReduced = useReducedMotion() === true;
+  // Follow OS changes while the app is open, not just the initial preference.
+  const [systemReduced, setSystemReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true);
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return;
+    const update = () => setSystemReduced(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [preference, setPreference] = useState(() => {
     try { return localStorage.getItem(storageKey) === 'true'; } catch { return false; }
   });

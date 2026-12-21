@@ -119,3 +119,6 @@
  .menu-category-card .menu-item-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  .menu-category-card .menu-item-actions>.button:first-child{grid-column:1/-1}
 }
+
+.menu-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.menu-heading-actions{justify-content:stretch}.menu-heading-actions .button{flex:1;min-width:0}}
