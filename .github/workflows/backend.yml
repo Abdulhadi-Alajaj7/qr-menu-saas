@@ -1,0 +1,64 @@
+name: Backend verification
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=qr-ci&directConnection=true
+      MONGODB_DB_NAME: qr_menu_saas_ci
+      PUBLIC_MENU_BASE_URL: http://localhost:5173
+      MOCK_PAYMENTS_ENABLED: 'true'
+      TRUST_PROXY_HOPS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Start ephemeral MongoDB replica set
+        run: |
+          docker run -d --name qr-ci-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet qr-ci --bind_ip_all
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec qr-ci-mongo mongosh --quiet --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          docker exec qr-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"qr-ci",members:[{_id:0,host:"localhost:27017"}]})'
+          primary=0
+          for i in $(seq 1 60); do
+            if docker exec qr-ci-mongo mongosh --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)' >/dev/null 2>&1; then primary=1; break; fi
+            sleep 1
+          done
+          test "$primary" = 1
+          echo "JWT_ACCESS_SECRET=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')" >> "$GITHUB_ENV"
+      - name: Test API and real MongoDB integration
+        run: npm run verify:all
+      - name: Remove test database container
+        if: always()
+        run: docker rm -f qr-ci-mongo || true

@@ -50,5 +50,8 @@ export function getConfig(env = process.env) {
     throw new Error('Invalid MOCK_PAYMENTS_ENABLED: mock payments must be disabled in production');
   }
   const mockPaymentsEnabled = mockPaymentsValue === 'true';
-  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, publicMenuBaseUrl, mockPaymentsEnabled };
+  const proxyValue = env.TRUST_PROXY_HOPS ?? '0';
+  if (!/^[0-3]$/.test(proxyValue)) throw new Error('Invalid TRUST_PROXY_HOPS (0-3)');
+  const trustProxyHops = Number(proxyValue);
+  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, publicMenuBaseUrl, mockPaymentsEnabled, trustProxyHops };
 }

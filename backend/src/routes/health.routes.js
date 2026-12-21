@@ -3,6 +3,7 @@ import { databaseIsReady } from '../config/database.js';
 
 export function createHealthRoutes(checkDatabase = databaseIsReady) {
   const router = Router();
+  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // Liveness: confirms the HTTP process responds, even during database failure.
   router.get('/', (_req, res) => res.json({ status: 'ok' }));

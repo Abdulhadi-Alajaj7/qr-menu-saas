@@ -341,3 +341,22 @@ Manual assignment accepts a duration from 1 to 365 days for basic/pro and starts
 All state-changing admin operations persist a bounded before/after audit event with actor, target, action, reason and timestamp within the same MongoDB transaction, using the existing per-owner subscription lock. If audit persistence fails, the status, moderation, session revocations or plan assignment rolls back. No-op status/moderation requests return `changed: false` and do not create duplicate audit events. Manual assignments always record a new audit event; subscription audit target ID is the owner ID. Audit has no edit/delete HTTP route; it is an application-level record, not a tamper-proof external ledger. Establish an appropriate retention and access policy for the deployment.
 
 The test suite covers permissions, operator provisioning, transaction rollback in the in-memory repository, public/menu/media suspension, old-token invalidation, manual grants, DTOs and MongoDB scope/session contracts. Optional `npm run verify:admin` runs the actual Atlas transaction paths with disposable uniquely named owner/admin accounts, menu and image; removes only these test records after finishing. Run it with a configured non-production database, and expect `ADMIN VERIFICATION PASSED`.
+
+## Backend final verification and frontend handoff
+
+Run from `backend` after installing dependencies:
+
+```bash
+npm ci
+npm run verify:all
+```
+
+This single fail-fast command runs the database-independent automated suite plus all seven actual MongoDB checks: connection/readiness and declared indexes, authentication, restaurant isolation, menu CRUD, publication/QR/media/analytics, subscription transactions, and platform administration. It refuses `NODE_ENV=production`. The default database is the configured `MONGODB_DB_NAME` (up to 55 characters) plus `_verify`, using the same configured URI. Child test processes use a generated temporary JWT key, test mode and simulated payments; the actual `.env` is untouched. No payment is made. The database user needs privileges for the separate verification database and its indexes. Each live script creates uniquely named disposable records and removes only its own records, including on normal failure. Empty verification collections/indexes remain; the command never drops a database. If the database user is scoped only to your existing non-production development database, explicitly opt in to testing there with `npm run verify:all -- --configured-dev-db`. Never run this option against production data; interruption/cleanup failure can leave disposable test records.
+
+The expected final line is `BACKEND VERIFICATION PASSED (8/8 stages)`. A failing stage exits nonzero with its label, never a connection string or token. Individual `verify:*` scripts remain available to diagnose a particular module. The server now checks that MongoDB supports logical sessions and transactions at startup; Atlas and replica sets/sharded deployments support the required operations. Standalone MongoDB is not supported. Health endpoints distinguish liveness from readiness and are never cached.
+
+The GitHub Actions workflow, when enabled, uses a disposable local MongoDB replica set on the runner for this same verification; it requires no Atlas credentials. Use a same-origin frontend development proxy and HTTPS production reverse proxy rather than enabling unrestricted credentialed CORS. `TRUST_PROXY_HOPS` defaults to 0 and accepts 0–3: set it only if the API is reachable exclusively through exactly that many trusted proxies which sanitize forwarding headers. Otherwise leave 0. Do not expose an untrusted direct path to the API when trusting proxies. In-memory rate limits are per process; review a distributed limiter and deployment monitoring before multi-instance scaling.
+
+See [frontend integration handoff](frontend/README.md) for the API wiring, auth/refresh flow, UX contracts and public menu route. Frontend application/design work is not included in this backend milestone.
+
+Release boundaries: the MVP backend has no real payments, public production deployment, password recovery/email verification, externally tamper-proof audit ledger, distributed rate limits or scalable object-storage/CDN integration. These are deployment/commercial follow-ups, not claims of production readiness. Verify with your own non-production Atlas connection before production and review access, backup, TLS, metrics and storage capacity.
