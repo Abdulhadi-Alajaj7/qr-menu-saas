@@ -1,6 +1,6 @@
 # Frontend — design system and integration handoff
 
-Branch 01 establishes the React frontend and an interactive design studio. It is a **preview**, not a real restaurant dashboard, public landing page, or live API integration. All dashboard figures are explicitly illustrative. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+Branch 02 adds the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; auth, onboarding and real restaurant management are still later branches. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints (normally `http://localhost:5173`). The design preview requires no database or environment file. For a production preview and the browser tests:
+The dev server is explicitly configured to show `http://localhost:5173` and uses strict port 5173. The root URL now shows the landing page; open `http://localhost:5173/design-system` for component/motion exploration. The landing page and demo work without a database or environment file; starting the backend on port 5000 enables the live (provisional) plan catalog. If the API is unavailable, the page displays sample limits without inventing confirmed prices and offers a retry. For a production preview and the browser tests:
 
 ```bash
 npm run build
@@ -33,7 +33,15 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Feedback: 160ms; transitions: 320ms; entrance: 560ms. Standard easing: cubic-bezier(.22,1,.36,1). Spring interactions use stiffness 360, damping 28 and mass .7. See `src/design-system/motion.jsx`.
 - Use short, purposeful opacity/transform choreography for entry, state change and button feedback. Avoid animating layout or blocking interaction for animation. The preview demonstrates staged dashboard entry and graph growth, confirmation cards, a temporary shimmer skeleton, and notification transitions.
 - Respect both the OS reduced-motion setting and the user's persisted in-app preference. Neither information nor actions depend on motion. Do not override an OS reduced-motion request.
-- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. Real marketing, route transitions, actual dashboard analytics and API-driven auth begin in later branches.
+- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. The landing page is now implemented. Actual dashboard analytics, API-driven auth and the public restaurant-slug route begin in later branches.
+
+## Landing page (branch 02)
+
+- Responsive marketing experience with staged headline reveal, image and phone entrance, finite QR-scan sweep, pointer-responsive depth, staggered section reveals, scroll progress, interactive menu category transitions and FAQ accordion.
+- Replay the hero animation with **Animasyonu yeniden oynat** (Turkish) / **Replay animation** (English). The footer preference and OS reduced-motion choice remain authoritative. The illustrative QR icon is not a scannable restaurant QR; the working demo can be opened by clicking the demo CTA.
+- Generated original restaurant food photography is bundled as optimized WebP assets, with a smaller image used in the phone/menu preview. All fonts and imagery are self-hosted.
+- The sample restaurant, dish descriptions and prices are fictional. The public plans API includes provisional demo amounts only, not actual commercial pricing or checkout. Do not add fake sign-up or purchase CTAs before the corresponding functionality exists.
+- React Router provides the landing, design-studio and friendly not-found routes; production static hosting must serve the SPA entry for frontend routes and forward `/api` to the backend.
 
 ## Integration architecture
 

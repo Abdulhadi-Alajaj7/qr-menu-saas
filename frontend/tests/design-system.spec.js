@@ -15,7 +15,7 @@ for (const locale of locales) {
       await page.setViewportSize({ width, height: 900 });
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto('/');
+      await page.goto('/design-system');
       await setLocale(page, locale);
       await page.evaluate(() => document.fonts.ready);
       await expect(page.getByRole('heading', { level: 1 })).toContainText(messages[locale].titleA);
@@ -41,7 +41,7 @@ test('every locale has the same message keys and a supported direction', () => {
 });
 
 test('language and reduced-motion choice survive reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/design-system');
   await setLocale(page, 'tr');
   await page.getByRole('switch', { name: messages.tr.motionLabel }).check();
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
@@ -54,7 +54,7 @@ test('language and reduced-motion choice survive reload', async ({ page }) => {
 
 test('system reduced-motion preference cannot be overridden by the preview', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/design-system');
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
   await expect(page.getByRole('switch')).toBeDisabled();
   await expect(page.getByRole('switch')).toBeChecked();
@@ -64,7 +64,7 @@ test('system reduced-motion preference cannot be overridden by the preview', asy
 });
 
 test('keyboard dialog opens, dismisses with Escape and restores focus', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/design-system');
   await setLocale(page, 'en');
   const trigger = page.getByRole('button', { name: messages.en.secondary, exact: true });
   await trigger.focus();
@@ -82,7 +82,7 @@ test('keyboard dialog opens, dismisses with Escape and restores focus', async ({
 });
 
 test('field validation, simulated save, cancellation and notification work', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/design-system');
   await setLocale(page, 'en');
   await page.getByRole('button', { name: messages.en.validate }).click();
   const field = page.getByLabel(messages.en.name);
@@ -104,7 +104,7 @@ test('field validation, simulated save, cancellation and notification work', asy
 });
 
 test('animation replay actually replaces the motion preview', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/design-system');
   const before = await page.locator('.dashboard-mock').elementHandle();
   await page.getByRole('button', { name: messages.ar.replay }).click();
   await expect.poll(() => before.evaluate((el) => el.isConnected)).toBe(false);
@@ -118,7 +118,7 @@ test('animation replay actually replaces the motion preview', async ({ page }) =
 
 test('palette copies the actual hex value', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/');
+  await page.goto('/design-system');
   await page.getByRole('button', { name: messages.ar.swatches[0] + ' #102D26 — ' + messages.ar.colorCopy }).click();
   await expect(page.locator('.toast')).toContainText('#102D26');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('#102D26');
@@ -126,7 +126,7 @@ test('palette copies the actual hex value', async ({ page, context }) => {
 
 for (const locale of locales) {
   test(`${locale} design passes automated accessibility scan`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/design-system');
     await setLocale(page, locale);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.dashboard-mock')).toHaveCSS('opacity', '1');
