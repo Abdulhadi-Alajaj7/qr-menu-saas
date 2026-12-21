@@ -16,7 +16,7 @@ const DesignStudio = lazy(() => import('./App.jsx'));
 const AuthPage = lazy(() => import('./auth/AuthPages.jsx').then(module => ({ default: module.AuthPage })));
 const PublicMenu = lazy(() => import('./public-menu/PublicMenu.jsx'));
 const OwnerWorkspace = lazy(() => import('./owner/OwnerDashboard.jsx'));
-const AdminWorkspace = lazy(() => import('./auth/AuthPages.jsx').then(module => ({ default: module.AdminWorkspace })));
+const AdminWorkspace = lazy(() => import('./admin/AdminDashboard.jsx'));
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -31,7 +31,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="/login" element={<AuthPage key="login" mode="login"/>}/>
               <Route path="/register" element={<AuthPage key="register" mode="register"/>}/>
               <Route path="/dashboard/*" element={<OwnerWorkspace/>}/>
-              <Route path="/admin" element={<AdminWorkspace/>}/>
+              <Route path="/admin/*" element={<AdminWorkspace/>}/>
               <Route path="/m/:slug" element={<PublicMenu/>}/>
               <Route path="/design-system" element={<DesignStudio/>}/>
               <Route path="*" element={<NotFound/>}/>
