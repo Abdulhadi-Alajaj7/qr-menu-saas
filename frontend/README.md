@@ -1,6 +1,6 @@
 # Frontend — design system and integration handoff
 
-Branch 02 added the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; branch 03 implements real authentication and protected account workspaces; restaurant onboarding and management are still later branches. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
+Branch 02 added the customer-facing landing page at `/` and keeps the interactive design studio at `/design-system`. The marketing demo and dashboard preview are **illustrative**, not a real restaurant or live dashboard. The landing page reads the public subscription-plan catalog when the backend is running; branch 03 implements real authentication and protected account workspaces; branch 04 adds the live restaurant owner dashboard and restaurant management. The backend API remains the source of truth for authentication, tenant ownership, visibility, quotas and administration. See [the main API documentation](../README.md) for full request and response examples.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ npm run test:install
 npm test
 ```
 
-The frontend CI job installs Chromium and tests the production build against the existing Express authentication service, using an isolated in-memory repository with a generated test secret. The fixture listens on 5051 and the production preview on 4173; tests do not read a real backend .env or contact Atlas. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, accessibility scans, real registration/login/refresh/logout, role redirects, cookie rotation, cross-tab synchronization, and simulated network/authorization errors.
+The frontend CI job installs Chromium and tests the production build against the existing Express authentication service, using isolated in-memory auth, restaurant and subscription repositories with a generated test secret. The fixture listens on 5051 and the production preview on 4173; tests do not read a real backend .env or contact Atlas. If a local Playwright download is unavailable, an installed compatible Chromium binary can be selected via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Tests exercise Arabic, Turkish and English at 320, 390, 768 and 1440 CSS px, language persistence, RTL, the OS and in-app motion preferences, dialog keyboard behavior, field validation, simulated saving, color copying, accessibility scans, real registration/login/refresh/logout, role redirects, cookie rotation, cross-tab synchronization, simulated network/authorization errors, actual restaurant CRUD/archive, tenant isolation, quotas, status filtering, localized owner layouts and dialog accessibility.
 
 ## Visual system
 
@@ -55,9 +55,17 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 
 - Open `/login` or `/register`; the landing navigation exposes both. Run the existing backend on port 5000 in a separate terminal, with its configured MongoDB Atlas and JWT environment. No new frontend environment variables are required.
 - Both forms use the existing forest/ivory palette, localized typography, staged visual entry, interactive buttons, password visibility and inline validation. All motion respects reduced-motion preferences. Password rules follow the backend (15–128 Unicode code points on registration).
-- Owners are redirected to `/dashboard`; platform administrators to `/admin`. These initial workspaces display the authenticated account and allow verification and logout; actual management tools follow in branch 04 and later.
+- Owners are redirected to `/dashboard`; platform administrators to `/admin`. The owner workspace now includes live restaurant management; the admin workspace remains an authenticated account shell until its own branch.
 - Redux Toolkit owns session state in memory; Axios uses a separate cookie transport and a protected same-origin client. Auth and workspace UI are loaded on demand. BroadcastChannel and Web Locks synchronize browser tabs when supported, without broadcasting credentials.
 - No invented dashboard data, password-reset endpoint or public admin registration. On network failure, show an actionable message instead of claiming successful authentication or logout.
+
+## Owner workspace (branch 04)
+
+- `/dashboard` is the animated overview with real restaurant counts, effective plan, used capacity and available slots from the backend. `/dashboard/restaurants` lists the signed-in owner's restaurants with status filtering and server pagination; `/dashboard/account` verifies and displays the account. All routes require the owner role.
+- Create restaurants, edit their profile and status, and archive only after confirmation. Creation explicitly requires a stable Latin-character slug and currency; edit forms read the latest restaurant and never send immutable slug/currency. The default menu language must be enabled.
+- An active restaurant is not necessarily a published menu. Platform suspension is shown independently. Menu links displayed as text are future public URLs, not wired public-menu navigation yet.
+- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management, publishing/QR, analytics and checkout follow in later branches.
+- The existing backend environment is sufficient; no new frontend environment variables. Browser fixture exercises real Express routes with isolated auth, restaurant and subscription repositories.
 
 ## Auth state
 

@@ -14,7 +14,7 @@ import { AnimationProvider } from './design-system/motion.jsx';
 
 const DesignStudio = lazy(() => import('./App.jsx'));
 const AuthPage = lazy(() => import('./auth/AuthPages.jsx').then(module => ({ default: module.AuthPage })));
-const OwnerWorkspace = lazy(() => import('./auth/AuthPages.jsx').then(module => ({ default: module.OwnerWorkspace })));
+const OwnerWorkspace = lazy(() => import('./owner/OwnerDashboard.jsx'));
 const AdminWorkspace = lazy(() => import('./auth/AuthPages.jsx').then(module => ({ default: module.AdminWorkspace })));
 
 createRoot(document.getElementById('root')).render(
@@ -29,7 +29,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="/" element={<Landing/>}/>
               <Route path="/login" element={<AuthPage key="login" mode="login"/>}/>
               <Route path="/register" element={<AuthPage key="register" mode="register"/>}/>
-              <Route path="/dashboard" element={<OwnerWorkspace/>}/>
+              <Route path="/dashboard/*" element={<OwnerWorkspace/>}/>
               <Route path="/admin" element={<AdminWorkspace/>}/>
               <Route path="/design-system" element={<DesignStudio/>}/>
               <Route path="*" element={<NotFound/>}/>

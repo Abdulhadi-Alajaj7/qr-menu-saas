@@ -18,14 +18,14 @@ export function useAuthCopy() {
   return { ...locale, copy: authCopy[locale.locale] };
 }
 
-function Brand() {
+export function Brand() {
   return <Link to="/" className="brand auth-brand">
     <span className="brand-mark" aria-hidden><ScanLine size={23} strokeWidth={2.2}/><span/></span>
     <span dir="ltr" className="brand-name">QR<span>Menu</span><span className="brand-dot">.</span></span>
   </Link>;
 }
 
-function LanguageControl() {
+export function LanguageControl() {
   const { copy: c, locale, setLocale } = useAuthCopy();
   return <div className="language-control auth-language"><Globe2 size={17} aria-hidden/>
     <select aria-label={c.language} value={locale} onChange={(event)=>setLocale(event.target.value)}>
@@ -245,5 +245,4 @@ export function Workspace({ admin=false }) {
   </main>;
 }
 
-export function OwnerWorkspace() { return <RequireRole role="owner"><Workspace/></RequireRole>; }
 export function AdminWorkspace() { return <RequireRole role="super_admin"><Workspace admin/></RequireRole>; }

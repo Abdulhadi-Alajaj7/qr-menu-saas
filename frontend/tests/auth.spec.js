@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
 import { authCopy } from '../src/auth/copy.js';
+import { ownerCopy } from '../src/owner/copy.js';
 import { validateAuth } from '../src/auth/validation.js';
 
 const c = authCopy.en;
@@ -93,8 +94,10 @@ test('real owner journey: validation, cookie rotation, protected paths, cross-ta
   expect(cookie).toMatchObject({ httpOnly:true,sameSite:'Strict',path:'/api/v1/auth' });
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,document.cookie]))).not.toContain(accessToken);
   expect(await page.evaluate(()=>document.cookie)).not.toContain('qr_refresh');
+  await page.getByRole('link',{name:ownerCopy.en.account,exact:true}).click();
   await page.getByRole('button',{name:c.verify,exact:true}).click();
   await expect(page.getByText(c.verified,{exact:true})).toBeVisible();
+  await page.getByRole('link',{name:ownerCopy.en.overview,exact:true}).click();
   const refresh=page.waitForResponse(r=>r.url().endsWith('/api/v1/auth/refresh'));
   await page.reload();
   expect((await refresh).status()).toBe(200);
@@ -139,6 +142,7 @@ test('admin signs in with real backend role and cannot enter the owner workspace
 test('protected 401 refreshes and retries once; 403 does not; logout failure is shown',async({page})=>{
   await open(page,'/register');
   await register(page,'retry-'+randomUUID()+'@fixture.example');
+  await page.getByRole('link',{name:ownerCopy.en.account,exact:true}).click();
   let refreshes=0, calls=0;
   page.on('request',req=>{if(req.url().endsWith('/api/v1/auth/refresh')) refreshes++;});
   await page.route('**/api/v1/auth/me',route=>++calls===1?route.fulfill({status:401,json:{error:{code:'UNAUTHORIZED'}}}):route.continue());
@@ -153,8 +157,8 @@ test('protected 401 refreshes and retries once; 403 does not; logout failure is 
   expect(refreshes).toBe(1);
   await page.route('**/api/v1/auth/logout',route=>route.abort());
   await page.getByRole('button',{name:c.logout,exact:true}).click();
-  await expect(page.getByRole('alert')).toHaveText(c.logoutError);
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('alert').filter({hasText:c.logoutError})).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/account$/);
   await page.unroute('**/api/v1/auth/logout');
   await signOut(page);
 });
