@@ -17,10 +17,16 @@ export default defineConfig({
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
     } : {},
   },
-  webServer: {
+  webServer: [{
+    command: 'node tests/fixtures/auth-server.mjs',
+    url: 'http://127.0.0.1:5051/api/v1/health',
+    reuseExistingServer: false,
+    timeout: 30_000,
+  }, {
+    env: { QR_MENU_TEST_API_PORT: '5051' },
     command: 'npm run preview -- --port 4173',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
     timeout: 30_000,
-  },
+  }],
 });

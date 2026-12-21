@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { selectAuth, workspacePath } from '../auth/store.js';
+import { authCopy } from '../auth/copy.js';
 import { m, AnimatePresence, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, CircleCheck,
@@ -41,6 +44,9 @@ function MotionLink({ href, children, secondary = false, className = '', arrow =
 function Header() {
   const { copy: c, locale, setLocale } = useCopy();
   const { reduced } = useAnimation();
+  const auth = useSelector(selectAuth);
+  const a = authCopy[locale];
+  const signedIn = auth.phase === "authenticated";
   const [open, setOpen] = useState(false);
   const navId = useId();
   const toggleRef = useRef(null);
@@ -67,7 +73,10 @@ function Header() {
           </select>
           <ChevronDown size={15} aria-hidden className="select-chevron"/>
         </div>
-        <MotionLink href="#demo" className="header-cta" arrow={false}>{c.navDemo}</MotionLink>
+        {signedIn ? <Link to={workspacePath(auth.user.role)} className="land-cta land-cta-primary landing-auth-cta">{a.workspace}</Link> : <>
+          <Link to="/login" className="landing-auth-link">{a.login}</Link>
+          <Link to="/register" className="land-cta land-cta-primary landing-auth-cta">{a.register}</Link>
+        </>}
         <button type="button" className="land-nav-toggle icon-button" aria-expanded={open} aria-controls={navId}
           aria-label={open ? c.closeMenu : c.openMenu} onClick={() => setOpen((value) => !value)} ref={toggleRef}>
           {open ? <X size={23} aria-hidden/> : <MenuIcon size={23} aria-hidden/>}
@@ -80,6 +89,10 @@ function Header() {
           initial={reduced ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : 0.22 }}>
           {links.map(([title,href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{title}<ArrowDown size={15} aria-hidden/></a>)}
+          {signedIn ? <Link className="land-mobile-auth" to={workspacePath(auth.user.role)} onClick={()=>setOpen(false)}>{a.workspace}</Link> : <>
+            <Link to="/login" onClick={()=>setOpen(false)}>{a.login}</Link>
+            <Link className="land-mobile-auth" to="/register" onClick={()=>setOpen(false)}>{a.register}</Link>
+          </>}
         </m.nav>}
       </AnimatePresence>
     </div>
