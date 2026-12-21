@@ -1,0 +1,41 @@
+@theme {
+  --color-forest: #102d26;
+  --color-emerald: #167d62;
+  --color-mint: #d8f0e3;
+  --color-ivory: #f8f7f3;
+  --color-honey: #e8ad57;
+  --font-sans: 'Manrope Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', Georgia, serif;
+}
+
+:root {
+  --surface-canvas: var(--color-ivory);
+  --surface-panel: #fffefa;
+  --surface-subtle: #f0f3ec;
+  --surface-dark: var(--color-forest);
+  --text: #15362c;
+  --text-muted: #53665b;
+  --text-on-dark: #f5f8f2;
+  --border: #dedfd6;
+  --focus: #157d62;
+  --accent: var(--color-emerald);
+  --accent-hover: #10684f;
+  --radius-control: 12px;
+  --radius-panel: 22px;
+  --radius-stage: 28px;
+  --shadow-panel: 0 2px 2px #102d2604, 0 14px 35px -25px #102d2625;
+  --shadow-raised: 0 14px 30px -12px #102d2640;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --duration-feedback: 160ms;
+  --duration-transition: 320ms;
+  --duration-entrance: 560ms;
+  --shell-width: 1240px;
+  --gutter: clamp(20px, 4.2vw, 64px);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  color-scheme: light;
+}
+:root[lang="ar"] {
+  --font-sans: 'Noto Sans Arabic Variable', 'Manrope Variable', system-ui, sans-serif;
+  --font-display: 'Noto Sans Arabic Variable', system-ui, sans-serif;
+}
