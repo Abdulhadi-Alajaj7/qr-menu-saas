@@ -34,7 +34,7 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Feedback: 160ms; transitions: 320ms; entrance: 560ms. Standard easing: cubic-bezier(.22,1,.36,1). Spring interactions use stiffness 360, damping 28 and mass .7. See `src/design-system/motion.jsx`.
 - Use short, purposeful opacity/transform choreography for entry, state change and button feedback. Avoid animating layout or blocking interaction for animation. The preview demonstrates staged dashboard entry and graph growth, confirmation cards, a temporary shimmer skeleton, and notification transitions.
 - Respect both the OS reduced-motion setting and the user's persisted in-app preference. Neither information nor actions depend on motion. Do not override an OS reduced-motion request.
-- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. The landing page is now implemented. API-driven auth is implemented. The restaurant-slug route is now live; customer-menu enhancements and dashboard analytics follow in later branches.
+- The public menu can eventually inherit a restaurant's appearance settings while platform-level views retain this shared visual identity. The landing page is now implemented. API-driven auth is implemented. The restaurant-slug route is now live; customer-menu discovery and owner dashboard analytics are implemented.
 
 ## Landing page (branch 02)
 
@@ -64,7 +64,7 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - `/dashboard` is the animated overview with real restaurant counts, effective plan, used capacity and available slots from the backend. `/dashboard/restaurants` lists the signed-in owner's restaurants with status filtering and server pagination; `/dashboard/account` verifies and displays the account. All routes require the owner role.
 - Create restaurants, edit their profile and status, and archive only after confirmation. Creation explicitly requires a stable Latin-character slug and currency; edit forms read the latest restaurant and never send immutable slug/currency. The default menu language must be enabled.
 - An active restaurant is not necessarily a published menu. Platform suspension is shown independently. Menu slugs are stable. Open the Design & QR workspace to get the configured public link, publish and download the actual QR.
-- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management and publishing/QR are now implemented; analytics and checkout follow in later branches.
+- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management and publishing/QR are now implemented; analytics is implemented; checkout follows in a later branch.
 - The existing backend environment is sufficient; no new frontend environment variables. Browser fixture exercises real Express routes with isolated auth, restaurant and subscription repositories.
 
 ## Menu management (branch 05)
@@ -88,6 +88,14 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Search is accent/diacritic insensitive in Turkish, Arabic and English, using only the visible localized names, categories and descriptions. Category filtering, search and dish details are local interactions, not new menu requests. Locale changes reload the selected language and reset discovery.
 - Tap a dish to open its accessible detail dialog (bottom sheet on phones, centered on desktop). The detail respects the same price, description, photo and availability controls as the card, including hidden descriptions in search. Closing restores focus; Escape works. No order or payment functionality is implied.
 - The private, bounded owner preview shares the renderer, including filters and details, without public menu reads. Category transitions, responsive hover/press feedback and detail entrance honor both in-app and OS reduced-motion preferences. No new ENV or dependency.
+
+## Owner analytics (branch 08)
+
+- Open **Analytics** from a restaurant card, menu management or Design & QR. Protected route: `/dashboard/restaurants/:restaurantId/analytics`.
+- Select a 7-, 30- or 90-day inclusive UTC range. Real API counters populate total menu views, views today, daily average, a selectable daily chart, a daily table and the language distribution. Dates stay UTC regardless of the browser timezone. The range includes the current partial UTC day.
+- Bars and language shares animate through the existing motion system, including reduced-motion support. Hover, keyboard arrows/Home/End and a day selector provide exact daily values; the full date range fits the chart on mobile and desktop; the daily table offers a scrollable exact-value alternative. Download the selected daily range as a CSV of UTC dates and integer view counts.
+- A view is a successful public menu GET request, including reloads and language switches, **not** a unique customer, confirmed scan, sale or order. Search and dish details are local and do not add views. The panel uses server-side ownership, refuses malformed counter responses, and shows loading, zero-data and retry states without fabricated stats.
+- No new dependencies, environment variables or backend changes.
 
 ## Auth state
 

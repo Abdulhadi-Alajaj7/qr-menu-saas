@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {m} from 'motion/react';
-import {ArrowLeft,ArrowRight,Check,Clipboard,Download,ExternalLink,Eye,ImagePlus,Monitor,Palette,QrCode,RefreshCw,Save,Smartphone,Store,Utensils,RadioTower,ImageIcon} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check,Clipboard,Download,ExternalLink,Eye,ImagePlus,Monitor,Palette,QrCode,RefreshCw,Save,Smartphone,Store,Utensils,RadioTower,ImageIcon,BarChart3} from 'lucide-react';
 import {useLocale} from '../../design-system/locale.jsx';
 import {useAnimation} from '../../design-system/motion.jsx';
 import {Button,Skeleton,Status,Toast} from '../../design-system/primitives.jsx';
@@ -12,6 +12,7 @@ import MenuSurface,{MenuImage} from '../../public-menu/MenuSurface.jsx';
 import {contrast,isColor} from '../../public-menu/presentation.js';
 import MediaDialog from './MediaDialog.jsx';
 import {publishingCopy} from './copy.js';
+import {analyticsCopy} from '../analytics/copy.js';
 import {colorKeys,visibilityKeys,designKeys,designPatch,getPublishing,saveDesign,changePublication,getQr,localLink,loadPreview,previewCategories,publishingError} from './data.js';
 import './publishing.css';
 
@@ -108,7 +109,7 @@ function PublicationPanel({restaurant,publishing,dirty,invalid,busy,onToggle}){
  </m.section>;
 }
 function PublishingContent({restaurant,initial}){
- const {c}=useCopy(),{reveal}=useAnimation();
+ const {c,locale}=useCopy(),{reveal}=useAnimation();
  const [publishing,setPublishing]=useState(initial),[draft,setDraft]=useState(initial.settings),[preview,setPreview]=useState(empty),[revision,setRevision]=useState(0);
  const [busy,setBusy]=useState(false),[error,setError]=useState(null),[toast,setToast]=useState(null),[dialog,setDialog]=useState(null);
  const pending=useRef(false);
@@ -145,7 +146,7 @@ function PublishingContent({restaurant,initial}){
  const design={...draft,...Object.fromEntries(colorKeys.filter(k=>!isColor(draft[k])).map(k=>[k,publishing.settings[k]]))};
  return <>
   <m.div className="menu-page-heading pub-heading" {...reveal()}><div><Back id={restaurant.id}/><h1>{c.title}</h1><p>{c.subtitle}</p></div>
-   <div className="pub-heading-actions"><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/menu'}><Utensils size={17} aria-hidden/>{c.ready}</Link><a className="button button--secondary anchor-button pub-jump" href="#pub-preview"><Eye size={17} aria-hidden/>{c.preview}</a></div></m.div>
+   <div className="pub-heading-actions"><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/analytics'}><BarChart3 size={17} aria-hidden/>{analyticsCopy[locale].manage}</Link><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/menu'}><Utensils size={17} aria-hidden/>{c.ready}</Link><a className="button button--secondary anchor-button pub-jump" href="#pub-preview"><Eye size={17} aria-hidden/>{c.preview}</a></div></m.div>
   <PublicationPanel restaurant={restaurant} publishing={publishing} dirty={dirty} invalid={invalid} busy={busy} onToggle={publish=>{setError(null);setDialog({type:'publication',publish});}}/>
   <div className="pub-design-layout">
    <div className="pub-controls-column">
