@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, NavLink, Navigate, useLocation, matchPath } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
-import { Archive, ArrowLeft, ArrowRight, Building2, CircleCheck, Gauge, LayoutDashboard, LogOut, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Store, UserRound, Wallet, Utensils, QrCode } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowRight, Building2, CircleCheck, Gauge, LayoutDashboard, LogOut, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Store, UserRound, Wallet, Utensils, QrCode, BarChart3 } from 'lucide-react';
 import { useLocale } from '../design-system/locale.jsx';
 import { useAnimation } from '../design-system/motion.jsx';
 import { Button, Skeleton, Status, Toast } from '../design-system/primitives.jsx';
@@ -18,6 +18,8 @@ import MenuWorkspace from './menu/MenuWorkspace.jsx';
 import {menuCopy} from './menu/copy.js';
 import PublishingWorkspace from './publishing/PublishingWorkspace.jsx';
 import {publishingCopy} from './publishing/copy.js';
+import AnalyticsWorkspace from './analytics/AnalyticsWorkspace.jsx';
+import {analyticsCopy} from './analytics/copy.js';
 
 function useOwnerCopy(){const l=useLocale();return {...l,c:ownerCopy[l.locale],a:authCopy[l.locale]};}
 
@@ -76,6 +78,7 @@ function RestaurantCard({restaurant,onEdit,onArchive,index}) {
       <div><dt>{c.currency}</dt><dd dir="ltr">{restaurant.currency}</dd></div><div><dt>{c.languages}</dt><dd className="owner-lang-tags">{restaurant.enabledLocales.map(lang=><span key={lang} title={lang===restaurant.defaultLocale?c.defaultLanguage:undefined}>{menuLocaleNames[lang]}{lang===restaurant.defaultLocale&&<CircleCheck size={12} aria-label={c.defaultLanguage}/>}</span>)}</dd></div></dl>
     <Link className="button button--primary anchor-button owner-restaurant-menu-link" to={'/dashboard/restaurants/'+restaurant.id+'/menu'}><Utensils size={17} aria-hidden/><span>{menuCopy[locale].manage}</span></Link>
     <Link className="button button--secondary anchor-button owner-publishing-link" to={'/dashboard/restaurants/'+restaurant.id+'/publishing'}><QrCode size={17} aria-hidden/><span>{publishingCopy[locale].manage}</span></Link>
+    <Link className="button button--secondary anchor-button owner-analytics-link" to={'/dashboard/restaurants/'+restaurant.id+'/analytics'}><BarChart3 size={17} aria-hidden/><span>{analyticsCopy[locale].manage}</span></Link>
     <div className="owner-restaurant-actions"><Button variant="secondary" icon={Pencil} onClick={()=>onEdit(restaurant.id)}>{c.edit}</Button>
       <m.button type="button" className="owner-archive-button" {...press} aria-label={c.archive+' '+restaurant.name} onClick={()=>onArchive(restaurant)}><Archive size={17} aria-hidden/><span>{c.archive}</span></m.button></div>
   </m.article>;
@@ -111,8 +114,9 @@ function DashboardShell({user}) {
   const {pathname}=useLocation();
   const menuRoute=matchPath('/dashboard/restaurants/:restaurantId/menu',pathname);
   const publishingRoute=matchPath('/dashboard/restaurants/:restaurantId/publishing',pathname);
-  const view=publishingRoute?'publishing':menuRoute?'menu':pathname==='/dashboard'||pathname==='/dashboard/'?'overview':pathname==='/dashboard/restaurants'?'restaurants':pathname==='/dashboard/account'?'account':null;
-  const viewLabel=view==='publishing'?publishingCopy[locale].title:view==='menu'?menuCopy[locale].title:c[view];
+  const analyticsRoute=matchPath('/dashboard/restaurants/:restaurantId/analytics',pathname);
+  const view=analyticsRoute?'analytics':publishingRoute?'publishing':menuRoute?'menu':pathname==='/dashboard'||pathname==='/dashboard/'?'overview':pathname==='/dashboard/restaurants'?'restaurants':pathname==='/dashboard/account'?'account':null;
+  const viewLabel=view==='analytics'?analyticsCopy[locale].title:view==='publishing'?publishingCopy[locale].title:view==='menu'?menuCopy[locale].title:c[view];
   const [filter,setFilter]=useState('all'),[page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [list,setList]=useState({loading:true,data:null,error:null});
   const [subscription,setSubscription]=useState({loading:true,data:null,error:null});
@@ -174,7 +178,7 @@ function DashboardShell({user}) {
       </header>
       <main id="owner-main" tabIndex={-1} ref={mainRef} className="owner-main">
         {logoutError&&<div role="alert" className="auth-alert">{a.logoutError}</div>}
-        {!['menu','publishing'].includes(view)&&<m.div className="owner-page-heading" key={view} {...reveal()}>
+        {!['menu','publishing','analytics'].includes(view)&&<m.div className="owner-page-heading" key={view} {...reveal()}>
           <div><h1>{view==='overview'?c.welcome+(locale==='ar'?'، ':', ')+user.name:c[view]}</h1><p>{view==='overview'?c.intro:view==='restaurants'?c.listSubtitle:a.signedIn}</p></div>
           {view!=='account'&&<Button icon={Plus} disabled={full} onClick={onAdd}>{c.add}</Button>}
         </m.div>}
@@ -203,6 +207,7 @@ function DashboardShell({user}) {
         {view==='account'&&<Account user={user}/>}
         {view==='menu'&&<MenuWorkspace key={menuRoute.params.restaurantId} restaurantId={menuRoute.params.restaurantId}/>}
         {view==='publishing'&&<PublishingWorkspace key={publishingRoute.params.restaurantId} restaurantId={publishingRoute.params.restaurantId}/>}
+        {view==='analytics'&&<AnalyticsWorkspace key={analyticsRoute.params.restaurantId} restaurantId={analyticsRoute.params.restaurantId}/>}
       </main>
     </div>
     {dialog?.type==='edit'&&<RestaurantEditor key={dialog.id??'new'} restaurantId={dialog.id} onClose={()=>setDialog(null)} onDone={onDone}/>}

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {m} from 'motion/react';
-import {Archive,ArrowLeft,ArrowRight,CheckCircle2,ImageOff,Layers3,Menu as MenuIcon,Pencil,Plus,RefreshCw,Store,Utensils,QrCode,ImagePlus} from 'lucide-react';
+import {Archive,ArrowLeft,ArrowRight,CheckCircle2,ImageOff,Layers3,Menu as MenuIcon,Pencil,Plus,RefreshCw,Store,Utensils,QrCode,ImagePlus,BarChart3} from 'lucide-react';
 import {useLocale} from '../../design-system/locale.jsx';
 import {useAnimation} from '../../design-system/motion.jsx';
 import {Button,Skeleton,Status,Toast} from '../../design-system/primitives.jsx';
@@ -11,6 +11,7 @@ import {displayPrice,fetchCategories,fetchMenuUsage,fetchProducts,isExternalImag
 import {MenuArchive,MenuEditor} from './MenuDialogs.jsx';
 import './menu.css';
 import {publishingCopy} from '../publishing/copy.js';
+import {analyticsCopy} from '../analytics/copy.js';
 import MediaDialog from '../publishing/MediaDialog.jsx';
 
 function useMenuCopy(){const locale=useLocale();return {...locale,c:menuCopy[locale.locale]};}
@@ -160,7 +161,7 @@ function MenuContent({restaurant}){
  return <>
   <m.div className="menu-page-heading" {...reveal()}>
    <div><BackLink/><h1>{c.title}</h1><p>{c.subtitle}</p></div>
-   <div className="menu-heading-actions"><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/publishing'}><QrCode size={17} aria-hidden/>{publishingCopy[locale].manage}</Link><Button icon={Plus} onClick={openCreate} disabled={addDisabled}>{isProduct?c.addProduct:c.addCategory}</Button></div>
+   <div className="menu-heading-actions"><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/analytics'}><BarChart3 size={17} aria-hidden/>{analyticsCopy[locale].manage}</Link><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/publishing'}><QrCode size={17} aria-hidden/>{publishingCopy[locale].manage}</Link><Button icon={Plus} onClick={openCreate} disabled={addDisabled}>{isProduct?c.addProduct:c.addCategory}</Button></div>
   </m.div>
   <QuotaCards usage={quota.data} loading={quota.loading} error={quota.error} restaurant={restaurant} onRetry={refresh}/>
   <section className="menu-work-panel" ref={panelRef} aria-label={c.title}>
