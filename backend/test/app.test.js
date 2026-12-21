@@ -37,6 +37,7 @@ test('database readiness returns 200 only when the probe succeeds', async () => 
   await withServer(createApp({ config, checkDatabase: async () => true }), async base => {
     const readiness = await fetch(`${base}/api/v1/health/ready`);
     assert.equal(readiness.status, 200);
+    assert.equal(readiness.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await readiness.json(), { status: 'ok', database: 'connected' });
   });
 });
@@ -55,7 +56,7 @@ test('database readiness returns 503 when disconnected or the probe fails', asyn
 test('configuration defaults and validation', () => {
   const mongoUri = 'mongodb://127.0.0.1:27017/';
   assert.deepEqual(getConfig({ MONGODB_URI: mongoUri, JWT_ACCESS_SECRET }), {
-    port: 5000, mongoUri, mongoDbName: 'qr_menu_saas', nodeEnv: 'development', jwtAccessSecret: JWT_ACCESS_SECRET, publicMenuBaseUrl: 'http://localhost:5173', mockPaymentsEnabled: true
+    port: 5000, mongoUri, mongoDbName: 'qr_menu_saas', nodeEnv: 'development', jwtAccessSecret: JWT_ACCESS_SECRET, publicMenuBaseUrl: 'http://localhost:5173', mockPaymentsEnabled: true, trustProxyHops: 0
   });
   assert.equal(getConfig({ PORT: '6000', MONGODB_URI: mongoUri, MONGODB_DB_NAME: 'dev_db', JWT_ACCESS_SECRET }).mongoDbName, 'dev_db');
   for (const PORT of ['invalid', '0', '65536', '2.5']) {

@@ -32,6 +32,9 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
   const admin = adminService ?? createAdminService();
   const app = express();
   app.disable('x-powered-by');
+  // Never trust forwarded IP headers by default. Configure only for a fixed
+  // number of trusted reverse proxies with direct API access blocked.
+  app.set('trust proxy', config.trustProxyHops || false);
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/v1/health', createHealthRoutes(checkDatabase));
