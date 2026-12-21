@@ -137,7 +137,7 @@
  .owner-main{grid-row:3}
  .owner-sidebar{position:static;height:auto;order:0;min-height:0;padding:12px 15px;gap:0;background:var(--surface-dark);}
  .owner-sidebar-brand,.owner-sidebar-profile{display:none}
- .owner-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+ .owner-navigation{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}
  .owner-nav-link{justify-content:center;padding:9px 6px;gap:7px;font-size:12px;min-height:43px;text-align:center;}
  .owner-nav-link svg{width:17px;flex:none;}
  .owner-topbar{padding:13px 18px;min-height:68px;}
@@ -158,7 +158,7 @@
  .owner-header-actions .language-control{padding-inline-start:7px}
  .owner-header-actions .language-control select{font-size:11px;max-width:95px}
  .owner-header-actions .language-control>svg:first-child{width:14px}
- .owner-nav-link{font-size:11px;gap:4px;}
+ .owner-nav-link{font-size:11px;gap:4px;flex-direction:column;padding:7px 3px;line-height:1.3;overflow-wrap:anywhere;}
  .owner-main{padding:20px 14px 36px;}
  .owner-page-heading{align-items:flex-start;flex-direction:column;gap:13px}
  .owner-page-heading h1{font-size:35px}

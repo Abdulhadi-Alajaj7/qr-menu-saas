@@ -33,7 +33,7 @@ const restaurantService = createRestaurantService({store:restaurants});
 const menus=memoryMenuStore();
 const menuService=createMenuService({store:menus});
 const subscriptions = memorySubscriptionStore(restaurants.restaurants,menus.categoryRecords,menus.productRecords);
-const subscriptionService = createSubscriptionService({store:subscriptions});
+const subscriptionService = createSubscriptionService({store:subscriptions,mockPaymentsEnabled:true});
 const layoutOwner=await store.createUser({
   name:'Demo Restaurant Owner', email:'layout-owner@fixture.example',
   passwordHash:await hashPassword('fixture only layout password 2026'),role:'owner',status:'active'

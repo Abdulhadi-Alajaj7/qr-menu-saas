@@ -64,7 +64,7 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - `/dashboard` is the animated overview with real restaurant counts, effective plan, used capacity and available slots from the backend. `/dashboard/restaurants` lists the signed-in owner's restaurants with status filtering and server pagination; `/dashboard/account` verifies and displays the account. All routes require the owner role.
 - Create restaurants, edit their profile and status, and archive only after confirmation. Creation explicitly requires a stable Latin-character slug and currency; edit forms read the latest restaurant and never send immutable slug/currency. The default menu language must be enabled.
 - An active restaurant is not necessarily a published menu. Platform suspension is shown independently. Menu slugs are stable. Open the Design & QR workspace to get the configured public link, publish and download the actual QR.
-- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management and publishing/QR are now implemented; analytics is implemented; checkout follows in a later branch.
+- The server enforces quota and tenant ownership. The panel shows actual quota usage, clear loading/empty/error states and explicit conflict messages; it does not invent visits, sales or subscription prices. Category/product management and publishing/QR are now implemented; analytics and simulated subscription management are implemented.
 - The existing backend environment is sufficient; no new frontend environment variables. Browser fixture exercises real Express routes with isolated auth, restaurant and subscription repositories.
 
 ## Menu management (branch 05)
@@ -96,6 +96,13 @@ Use the shared Button, Field, Status, Skeleton, Dialog and Toast primitives, rat
 - Bars and language shares animate through the existing motion system, including reduced-motion support. Hover, keyboard arrows/Home/End and a day selector provide exact daily values; the full date range fits the chart on mobile and desktop; the daily table offers a scrollable exact-value alternative. Download the selected daily range as a CSV of UTC dates and integer view counts.
 - A view is a successful public menu GET request, including reloads and language switches, **not** a unique customer, confirmed scan, sale or order. Search and dish details are local and do not add views. The panel uses server-side ownership, refuses malformed counter responses, and shows loading, zero-data and retry states without fabricated stats.
 - No new dependencies, environment variables or backend changes.
+
+## Owner plans and subscriptions (branch 09)
+
+- Open **Subscription** in the owner navigation at `/dashboard/subscription`. Current entitlement, activation source, expiry, usage and plan limits come from the existing API, not sample data. Plan cards clearly identify demo prices. No card fields or real payment are implemented.
+- Simulated checkout is enabled only when the server catalog reports `mockCheckoutEnabled: true` (the backend forbids it in production). Confirm each action; choosing a different paid plan starts a new period, while renewing the same active plan extends it. The client keeps the logical checkout reference per owner in localStorage and memory so a lost response can be retried without extending the period twice. No credentials are stored there; if browser storage is blocked, the reference lasts only until the page is closed/reloaded.
+- A successful mock receipt is explicitly labelled simulated. After confirmation, refresh the actual subscription and quota. Ending an active plan schedules its end at the existing period expiry; no immediate downgrade, real charge or refund is implied. In production an administrator assigns entitlement manually.
+- No new frontend variables or dependencies. The isolated browser fixture enables mock checkout exclusively for tests; customer Atlas data is untouched.
 
 ## Auth state
 
