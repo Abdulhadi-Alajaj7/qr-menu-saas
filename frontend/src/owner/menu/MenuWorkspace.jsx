@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {m} from 'motion/react';
-import {Archive,ArrowLeft,ArrowRight,CheckCircle2,ImageOff,Layers3,Menu as MenuIcon,Pencil,Plus,RefreshCw,Store,Utensils} from 'lucide-react';
+import {Archive,ArrowLeft,ArrowRight,CheckCircle2,ImageOff,Layers3,Menu as MenuIcon,Pencil,Plus,RefreshCw,Store,Utensils,QrCode,ImagePlus} from 'lucide-react';
 import {useLocale} from '../../design-system/locale.jsx';
 import {useAnimation} from '../../design-system/motion.jsx';
 import {Button,Skeleton,Status,Toast} from '../../design-system/primitives.jsx';
@@ -10,6 +10,8 @@ import {menuCopy} from './copy.js';
 import {displayPrice,fetchCategories,fetchMenuUsage,fetchProducts,isExternalImage,isManagedImage,isObjectId,loadManagedPreview,localizedName,menuError} from './data.js';
 import {MenuArchive,MenuEditor} from './MenuDialogs.jsx';
 import './menu.css';
+import {publishingCopy} from '../publishing/copy.js';
+import MediaDialog from '../publishing/MediaDialog.jsx';
 
 function useMenuCopy(){const locale=useLocale();return {...locale,c:menuCopy[locale.locale]};}
 const emptyState={loading:true,data:null,error:null};
@@ -73,7 +75,7 @@ function ProductPhoto({path}){
   {src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)} loading="lazy" referrerPolicy="no-referrer"/>:<Utensils size={36} strokeWidth={1.35}/>}
  </div>;
 }
-function ProductCard({item,restaurant,index,onEdit,onArchive}){
+function ProductCard({item,restaurant,index,onEdit,onArchive,onPhoto}){
  const {c,locale}=useMenuCopy(),{reveal}=useAnimation(),name=localizedName(item.name,locale,restaurant.defaultLocale);
  const categoryName=localizedName(item.categoryName,locale,restaurant.defaultLocale);
  const categoryState={inactive:'hiddenCategory',archived:'archivedCategory',missing:'missingCategory'}[item.categoryStatus];
@@ -86,6 +88,7 @@ function ProductCard({item,restaurant,index,onEdit,onArchive}){
    <strong className="menu-product-price" dir="auto">{displayPrice(item.priceMinor,item.currency??restaurant.currency,locale)}</strong>
    {categoryState&&<div className="menu-category-warning"><Status tone="warning">{c[categoryState]}</Status><p>{c.categoryStateHelp}</p></div>}
    <TranslationChips name={item.name} restaurant={restaurant}/>
+   <Button variant="secondary" className="pub-product-photo-action" icon={ImagePlus} onClick={()=>onPhoto(item)}>{publishingCopy[locale].managePhoto}</Button>
    <ItemActions item={item} name={name} onEdit={onEdit} onArchive={onArchive}/>
   </div>
  </m.article>;
@@ -157,7 +160,7 @@ function MenuContent({restaurant}){
  return <>
   <m.div className="menu-page-heading" {...reveal()}>
    <div><BackLink/><h1>{c.title}</h1><p>{c.subtitle}</p></div>
-   <Button icon={Plus} onClick={openCreate} disabled={addDisabled}>{isProduct?c.addProduct:c.addCategory}</Button>
+   <div className="menu-heading-actions"><Link className="button button--secondary anchor-button" to={'/dashboard/restaurants/'+restaurant.id+'/publishing'}><QrCode size={17} aria-hidden/>{publishingCopy[locale].manage}</Link><Button icon={Plus} onClick={openCreate} disabled={addDisabled}>{isProduct?c.addProduct:c.addCategory}</Button></div>
   </m.div>
   <QuotaCards usage={quota.data} loading={quota.loading} error={quota.error} restaurant={restaurant} onRetry={refresh}/>
   <section className="menu-work-panel" ref={panelRef} aria-label={c.title}>
@@ -183,14 +186,15 @@ function MenuContent({restaurant}){
      state.error?<ResourceError error={state.error} onRetry={refresh}/>:
      !items.length?<EmptyItems kind={kind} filtered={filtered} needCategory={needCategory} disabled={addDisabled} onAdd={openCreate} onReset={clearFilters} onCategories={()=>setKind('categories')}/>:
      <div key={kind} className={isProduct?'menu-product-grid':'menu-category-list'}>{items.map((item,index)=>isProduct?
-      <ProductCard key={item.id} item={item} restaurant={restaurant} index={index} onEdit={openEdit} onArchive={openArchive}/>:
+      <ProductCard key={item.id} item={item} restaurant={restaurant} index={index} onEdit={openEdit} onArchive={openArchive} onPhoto={item=>setDialog({type:"photo",item})}/>:
       <CategoryCard key={item.id} item={item} restaurant={restaurant} index={index} onEdit={openEdit} onArchive={openArchive} onBrowse={browse}/>)}</div>}
     {totalPages>1&&<div className="owner-pagination"><Button variant="secondary" disabled={currentPage<=1} onClick={()=>isProduct?setProductPage(currentPage-1):setCategoryPage(currentPage-1)}>{c.prev}</Button><span>{c.page} {fmt(currentPage)} / {fmt(totalPages)}</span><Button variant="secondary" disabled={currentPage>=totalPages} onClick={()=>isProduct?setProductPage(currentPage+1):setCategoryPage(currentPage+1)}>{c.next}</Button></div>}
    </div>
   </section>
   {dialog?.type==='editor'&&<MenuEditor key={dialog.kind+':'+(dialog.id??'new')} restaurant={restaurant} kind={dialog.kind} itemId={dialog.id} categoryId={categoryFilter!=='all'?categoryFilter:categoryData.length===1?categoryData[0].id:''} categories={categoryData} onClose={()=>setDialog(null)} onDone={onDone}/>}
   {dialog?.type==='archive'&&<MenuArchive restaurant={restaurant} kind={dialog.kind} item={dialog.item} onClose={()=>setDialog(null)} onDone={onDone}/>}
-  <Toast message={toast?{text:c[toast.key],tone:toast.key==='noChanges'?'neutral':'success'}:null} onDismiss={()=>setToast(null)}/>
+  {dialog?.type==='photo'&&<MediaDialog restaurantId={restaurant.id} kind="product" targetId={dialog.item.id} current={dialog.item.imageUrl} onClose={()=>setDialog(null)} onDone={(_url,message)=>onDone(message)}/>}
+  <Toast message={toast?{text:c[toast.key]??publishingCopy[locale][toast.key],tone:toast.key==='noChanges'?'neutral':'success'}:null} onDismiss={()=>setToast(null)}/>
  </>;
 }
 export default function MenuWorkspace({restaurantId}){

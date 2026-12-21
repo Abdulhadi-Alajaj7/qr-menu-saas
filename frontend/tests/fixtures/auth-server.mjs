@@ -11,6 +11,12 @@ import { memoryRestaurantStore } from '../../../backend/test-support/restaurant-
 import { memorySubscriptionStore } from '../../../backend/test-support/subscription-memory.js';
 import { createMenuService } from '../../../backend/src/services/menu.service.js';
 import { memoryMenuStore } from '../../../backend/test-support/menu-memory.js';
+import { createPublishingService } from '../../../backend/src/services/publishing.service.js';
+import { memoryPublishingStore } from '../../../backend/test-support/publishing-memory.js';
+import { createMediaService } from '../../../backend/src/services/media.service.js';
+import { memoryMediaStore } from '../../../backend/test-support/media-memory.js';
+import { createAnalyticsService } from '../../../backend/src/services/analytics.service.js';
+import { memoryAnalyticsStore } from '../../../backend/test-support/analytics-memory.js';
 
 const secret = randomBytes(32).toString('hex');
 const store = memoryAuthStore();
@@ -51,9 +57,14 @@ for(const [name,slug,address] of [['Olive Kitchen','olive-kitchen-demo','Meram, 
     }
   }
 }
+const publishingService=createPublishingService({publicMenuBaseUrl:'http://127.0.0.1:4173',store:memoryPublishingStore(restaurants.restaurants,menus.categoryRecords,menus.productRecords,store.users)});
+const mediaService=createMediaService({store:memoryMediaStore(restaurants.restaurants,menus.categoryRecords,menus.productRecords,store.users)});
+const analyticsService=createAnalyticsService({store:memoryAnalyticsStore()});
 const server = createApp({
-  config: { nodeEnv: 'test', jwtAccessSecret: secret, publicMenuBaseUrl: 'http://127.0.0.1:4173' },
-  authService: service, restaurantService, subscriptionService, menuService,
+  // The fixture is loopback-only, behind the local preview proxy. Browser tests
+  // can simulate separate client IPs without relaxing the production auth limiter.
+  config: { nodeEnv: 'test', trustProxyHops: 1, jwtAccessSecret: secret, publicMenuBaseUrl: 'http://127.0.0.1:4173' },
+  authService: service, restaurantService, subscriptionService, menuService, publishingService, mediaService, analyticsService,
   checkDatabase: async () => true,
 }).listen(5051, '127.0.0.1', () => console.log('Isolated auth fixture listening on 5051'));
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
