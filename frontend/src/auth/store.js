@@ -19,4 +19,4 @@ export const authActions = slice.actions;
 // Tokens are held only in memory and are not exposed to Redux DevTools.
 export const store = configureStore({ reducer: { auth: slice.reducer }, devTools: false });
 export const selectAuth = (state) => state.auth;
-export const workspacePath = (role) => role === 'super_admin' ? '/admin' : '/dashboard';
+export const workspacePath = (role) => role === 'super_admin' ? '/admin' : role === 'cashier' ? '/cashier' : '/dashboard';

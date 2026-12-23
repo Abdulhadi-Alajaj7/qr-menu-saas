@@ -5,9 +5,10 @@ import { createAuthRoutes } from './routes/auth.routes.js';
 import { createAuthService } from './services/auth.service.js';
 import { createLoyaltyRoutes } from './loyalty/routes.js';
 import { createAdminService } from './loyalty/admin.service.js';
+import { createProgramRoutes } from './program/routes.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, adminService } = {}) {
+export function createApp({ config, checkDatabase, authService, adminService, programService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service=authService??createAuthService({secret:config.jwtAccessSecret});
   const admin=adminService??createAdminService();
@@ -19,6 +20,7 @@ export function createApp({ config, checkDatabase, authService, adminService } =
   app.use('/api/v1/health',createHealthRoutes(checkDatabase));
   app.use('/api/v1/auth',createAuthRoutes({service,production:config.nodeEnv==='production'}));
   app.use('/api/v1/loyalty',createLoyaltyRoutes({authService:service,adminService:admin}));
+  app.use('/api/v1/program',createProgramRoutes({authService:service,programService}));
   app.use(notFound);
   app.use(errorHandler);
   return app;

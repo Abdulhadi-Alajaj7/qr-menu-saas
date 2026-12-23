@@ -6,6 +6,7 @@ import {
 } from '../utils/auth-tokens.js';
 import { createMongoAuthStore } from './auth.store.js';
 
+const usable = user => user && user.status==='active' && (user.role!=='owner'||user.loyalty) && (user.role!=='cashier'||user.staff);
 const invalidCredentials = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
 
 function publicUser(user) {
@@ -15,7 +16,8 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     status: user.status,
-    ...(user.loyalty ? { merchant: true, phone: user.phone } : {})
+    ...(user.loyalty ? { merchant: true, phone: user.phone } : {}),
+    ...(user.role==='cashier' && user.staff ? {cashier:true} : {})
   };
 }
 
@@ -45,7 +47,7 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
     async login({ email, password }) {
       const user = await (email.includes("@") ? store.findUserByEmail(email) : store.findUserByPhone?.(email));
       const valid = await verifyPassword(password, user?.passwordHash);
-      if (!user || !valid || user.status !== 'active' || (user.role==='owner' && (!user.loyalty || email.includes('@')))) throw invalidCredentials();
+      if (!usable(user) || !valid || (user.role==='owner' && email.includes('@'))) throw invalidCredentials();
       return issueSession(user);
     },
 
@@ -66,7 +68,7 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
         throw unauthorized();
       }
       const user = await store.findUserById(String(session.userId));
-      if (!user || user.status !== 'active' || (user.role==='owner' && !user.loyalty) || (session.authEpoch??0)!==(user.authEpoch??0)) {
+      if (!usable(user) || (session.authEpoch??0)!==(user.authEpoch??0)) {
         await store.revokeById({ id: parsed.id, userId: String(session.userId), now });
         throw unauthorized();
       }
@@ -81,8 +83,8 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
         store.findActiveSession({ id: claims.sessionId, userId: claims.userId, now: new Date(time) }),
         store.findUserById(claims.userId)
       ]);
-      if (!session || !user || user.status !== 'active' || (user.role==='owner' && !user.loyalty) || (session.authEpoch??0)!==(user.authEpoch??0)) throw unauthorized();
-      return { user: publicUser(user), sessionId: claims.sessionId };
+      if (!session || !usable(user) || (session.authEpoch??0)!==(user.authEpoch??0)) throw unauthorized();
+      return { user: publicUser(user), sessionId: claims.sessionId, authEpoch:user.authEpoch??0 };
     },
 
     async logout(refreshToken, accessToken) {

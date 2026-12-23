@@ -47,7 +47,7 @@ function publish() { channel?.postMessage({ type: 'session-changed' }); }
 
 export function normalizeUser(user) {
   if (!user || typeof user.id !== 'string' || !user.id || typeof user.name !== 'string' ||
-    typeof user.email !== 'string' || !['owner', 'super_admin'].includes(user.role) || user.status !== 'active') {
+    typeof user.email !== 'string' || !['owner', 'super_admin', 'cashier'].includes(user.role) || user.status !== 'active') {
     throw new Error('Invalid session response');
   }
   return { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status, ...(user.merchant===true?{merchant:true,phone:user.phone}:{}) };

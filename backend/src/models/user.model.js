@@ -30,9 +30,17 @@ const userSchema = new mongoose.Schema({
     }, { _id: false }),
     default: undefined
   },
+  staff: {
+    type: new mongoose.Schema({
+      ownerId:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true,immutable:true},
+      mustChangePassword:{type:Boolean,default:true},
+      revision:{type:Number,default:0,min:0}
+    },{_id:false}),default:undefined
+  },
+  loyaltyWriteVersion:{type:Number,default:0,min:0},
   authEpoch: {type:Number,default:0,min:0},
   passwordHash: { type: String, required: true, select: false },
-  role: { type: String, enum: ['owner', 'super_admin'], default: 'owner', required: true },
+  role: { type: String, enum: ['owner', 'super_admin', 'cashier'], default: 'owner', required: true },
   status: { type: String, enum: STATUS, default: 'active', required: true }
 }, {
   timestamps: true,
@@ -49,5 +57,7 @@ userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone:
 userSchema.index({ 'loyalty.periodEnd': 1 });
 userSchema.index({ role:1,status:1,'loyalty.periodEnd':1 });
 userSchema.index({ role: 1, createdAt: -1, _id: -1 });
+
+userSchema.index({role:1,'staff.ownerId':1,createdAt:-1});
 
 export const User = mongoose.model('User', userSchema);
