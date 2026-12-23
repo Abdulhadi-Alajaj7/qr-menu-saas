@@ -129,7 +129,7 @@ function DashboardShell({user}) {
 
   useEffect(()=>{
     if(!view)return;
-    document.title='QR Menu · '+viewLabel;
+    document.title='Vefa · '+viewLabel;
     if(lastView.current!==view){mainRef.current?.focus();lastView.current=view;}
   },[view,viewLabel]);
   useEffect(()=>{

@@ -21,7 +21,7 @@ export function useAuthCopy() {
 export function Brand() {
   return <Link to="/" className="brand auth-brand">
     <span className="brand-mark" aria-hidden><ScanLine size={23} strokeWidth={2.2}/><span/></span>
-    <span dir="ltr" className="brand-name">QR<span>Menu</span><span className="brand-dot">.</span></span>
+    <span dir="ltr" className="brand-name">Vefa<span className="brand-dot">.</span></span>
   </Link>;
 }
 
@@ -157,7 +157,7 @@ function AuthForm({ mode }) {
       {auth.phase==='unavailable'&&!serverError&&<p className="auth-session-hint auth-session-unavailable" role="status">{c.connection}</p>}
     </form>
     <div className="auth-switch-page">{isRegister?c.already:c.newAccount}{' '}
-      <Link to={isRegister?'/login':'/register'}>{isRegister?c.login:c.register}</Link>
+      {isRegister?<Link to="/login">{c.login}</Link>:<a href="/#contact">{c.contact}</a>}
     </div>
   </m.div>;
 }
@@ -165,7 +165,7 @@ function AuthForm({ mode }) {
 export function AuthPage({ mode }) {
   const { copy:c }=useAuthCopy();
   useEffect(()=>{
-    document.title='QR Menu · '+(mode==='register'?c.register:c.login);
+    document.title='Vefa · '+(mode==='register'?c.register:c.login);
     document.querySelector('meta[name=description]')?.setAttribute('content',mode==='register'?c.registerSubtitle:c.loginSubtitle);
   },[c,mode]);
   return <main className="auth-layout">
@@ -208,7 +208,7 @@ export function Workspace({ admin=false }) {
   const [message,setMessage]=useState(null);
   const logoutPending=useRef(false);
   const verifyPending=useRef(false);
-  useEffect(()=>{document.title='QR Menu · '+(admin?c.adminDashboard:c.dashboard);},[admin,c]);
+  useEffect(()=>{document.title='Vefa · '+(admin?c.adminDashboard:c.dashboard);},[admin,c]);
   async function signOut(){
     if(logoutPending.current)return;
     logoutPending.current=true;

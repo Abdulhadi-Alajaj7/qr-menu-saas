@@ -168,7 +168,7 @@ function AdminShell({user}){
  const {c,auth,direction}=useCopy(),{press}=useAnimation(),loc=useLocation(),path=loc.pathname,ownerMatch=matchPath('/admin/owners/:id',path),restaurantMatch=matchPath('/admin/restaurants/:id',path),kind=ownerMatch?'owners':restaurantMatch?'restaurants':path==='/admin'||path==='/admin/'?'overview':path==='/admin/owners'?'owners':path==='/admin/restaurants'?'restaurants':path==='/admin/audit'?'audit':null;
  const [signingOut,setSigningOut]=useState(false),[error,setError]=useState(false),busy=useRef(false),main=useRef(null),previous=useRef(path);
  const items=[['overview','/admin',LayoutDashboard],['owners','/admin/owners',Users],['restaurants','/admin/restaurants',Store],['audit','/admin/audit',History]],Arrow=direction==='rtl'?ArrowLeft:ArrowRight;
- useEffect(()=>{if(kind)document.title='QR Menu · '+c[kind];if(previous.current!==path){main.current?.focus();previous.current=path;}},[kind,c,path]);
+ useEffect(()=>{if(kind)document.title='Vefa · '+c[kind];if(previous.current!==path){main.current?.focus();previous.current=path;}},[kind,c,path]);
  async function signOut(){if(busy.current)return;busy.current=true;setSigningOut(true);setError(false);try{await logout();}catch{setError(true);}finally{busy.current=false;setSigningOut(false);}}
  if(!kind)return <Navigate to="/admin" replace/>;
  return <div className="owner-layout admin-layout">

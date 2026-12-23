@@ -46,7 +46,9 @@ for(const locale of ['tr','ar','en']) {
       await expect(page.getByRole('heading',{level:1})).toHaveText(copy.loginTitle);
       const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await fits();
-      await page.getByRole('link',{name:copy.register,exact:true}).click();
+      await expect(page.getByRole('link',{name:copy.contact,exact:true})).toHaveAttribute('href','/#contact');
+      await expect(page.locator('a[href="/register"]')).toHaveCount(0);
+      await open(page,'/register',locale);
       await expect(page.getByRole('heading',{level:1})).toHaveText(copy.registerTitle);
       await fits();
       await expect(page.locator('#auth-confirmPassword')).toBeVisible();
@@ -57,7 +59,7 @@ for(const locale of ['tr','ar','en']) {
   test(`auth ${locale} accessibility`,async({page})=>{
     await open(page,'/login',locale);
     for(const path of ['login','register']) {
-      if(path==='register') await page.getByRole('link',{name:authCopy[locale].register,exact:true}).click();
+      if(path==='register') await open(page,'/register',locale);
       await expect(page.getByRole('heading',{level:1})).toHaveText(path==='login'?authCopy[locale].loginTitle:authCopy[locale].registerTitle);
       const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
       expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
