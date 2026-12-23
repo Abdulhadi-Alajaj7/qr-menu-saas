@@ -5,6 +5,10 @@ import { AdminAudit } from './admin-audit.model.js';
 
 import { LoyaltyProgram, LoyaltyCard, LoyaltyEvent } from './program.model.js';
 
+import { MarketingSettings, PushSubscriber, Campaign, Delivery } from './marketing.model.js';
+export { MarketingSettings, PushSubscriber, Campaign, Delivery };
 export { LoyaltyProgram, LoyaltyCard, LoyaltyEvent };
 export { User, RefreshSession, LoyaltySettings, AdminAudit };
-export const models = [User, RefreshSession, LoyaltySettings, AdminAudit, LoyaltyProgram, LoyaltyCard, LoyaltyEvent];
+import { WalletBinding } from "./wallet.model.js";
+export { WalletBinding };
+export const models = [WalletBinding, User, RefreshSession, LoyaltySettings, AdminAudit, LoyaltyProgram, LoyaltyCard, LoyaltyEvent, MarketingSettings, PushSubscriber, Campaign, Delivery];

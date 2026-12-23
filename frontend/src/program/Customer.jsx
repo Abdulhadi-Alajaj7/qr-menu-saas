@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useParams,Link} from 'react-router-dom';
 import {Gift,RefreshCw,Check,ArrowUpRight} from 'lucide-react';
 import axios from 'axios';
+import {CustomerNotifications} from '../marketing/CustomerNotifications.jsx';
 import {LanguageControl} from '../auth/AuthPages.jsx';
 import {useProgram,Notice,QR,CardArt,message} from './ui.jsx';
 const publicApi=axios.create({baseURL:'/api/v1/program/public',timeout:10000});
@@ -21,6 +22,7 @@ function CustomerPage({slug}){
    if(secret.current){try{const result=await publicApi.post('/'+slug+'/card',{secret:secret.current,create:false});if(live.current&&request.current===job){accept(result.data);setMissing(false);setError(null);}}catch(e){if(!live.current||request.current!==job)return;if(e.response?.status===404){setMissing(true);setCard(null);}else throw e;}}
   }catch(e){if(live.current&&request.current===job)setError(message(e,c));}finally{if(live.current&&request.current===job)setLoading(false);}
  }
+ useEffect(()=>{const manifest=document.createElement('link');manifest.rel='manifest';manifest.href='/api/v1/program/public/'+slug+'/manifest';document.head.appendChild(manifest);return()=>manifest.remove();},[slug]);
  useEffect(()=>{live.current=true;load();let timer=setInterval(()=>{if(!document.hidden&&!joining.current&&secret.current)load({quiet:true});},20000);return()=>{live.current=false;request.current++;clearInterval(timer);};},[slug]); // page is keyed by slug
  async function join(){
   if(joining.current)return;joining.current=true;setBusy(true);setError(null);const job=++request.current;
@@ -35,6 +37,7 @@ function CustomerPage({slug}){
  {!available&&<Notice error>{c.customerPaused}</Notice>}
  <Notice error>{error}</Notice>
  {card?<section className="vp-panel vp-customer-code"><div className="vp-section-head"><h2>{c.customerCard}</h2><button className="vp-btn secondary" disabled={loading||busy} onClick={()=>load()}><RefreshCw size={16}/>{c.refresh}</button></div><QR value={card.qr} size={218}/><span className="vp-code-label">{c.cardCode}</span><strong className="vp-code-value" dir="ltr">{card.code.slice(0,4)} {card.code.slice(4)}</strong><p>{c.viewHint}</p></section>:<section className="vp-panel vp-join"><h2>{c.join}</h2><p>{c.joinIntro}</p>{missing&&<Notice error>{c.cardMissing}</Notice>}<button className="vp-btn primary" disabled={!available||busy||loading} onClick={join}>{busy?c.loading:c.join}<ArrowUpRight size={18}/></button></section>}
+ {card&&secret.current&&<CustomerNotifications slug={slug} secret={secret.current} available={available}/>}
  {storageError&&<Notice error>{c.storageFailed}</Notice>}<p className="vp-storage-note">{c.storage}</p>
  </>}
  </main><footer>{c.publicHome}</footer></div>;

@@ -34,3 +34,73 @@ New MongoDB collections: `loyalty_programs`, `loyalty_cards`, `loyalty_events`; 
 
 ## Remaining product scope
 Automatic WhatsApp delivery setup and delivery reconciliation, cross-device customer recovery, wallet integrations, deeper customer analytics, backups and production deployment/operational security testing. This phase implements the core browser-based stamp/reward product, not a finished production release. Review physical device camera behavior, HTTPS, and your own Atlas access before launch.
+
+## Phase 4 — merchant marketing and digital wallets
+
+The merchant's **Marketing / Pazarlama / التسويق** page includes message
+composition and preview, audiences (all opted-in devices, one stamp remaining,
+reward ready, inactive), immediate or scheduled campaigns, cancellation and
+delivery history. The merchant configures the three automatic reminders and
+the shop's coordinates. No customer GPS is collected. The worker respects
+consent, active subscription, enabled programs, a three-campaign/24-hour limit
+and deduplicated automatic sends between 09:00–21:00 in the selected timezone.
+"Accepted" means the push provider accepted the encrypted request, not a read
+receipt. Cancel or opt-out stops future dispatches, not already handed-off
+messages. Keep the backend running for scheduled sends.
+
+### Activate real browser push
+
+From `backend`, run `npm ci`, then `npm run push:keys` **once**. Copy the generated
+public and private keys into your local/server `.env`:
+
+```dotenv
+LOYALTY_PUSH_ENABLED=true
+VAPID_SUBJECT=mailto:your-real-support-email@example.com
+VAPID_PUBLIC_KEY=<generated public key>
+VAPID_PRIVATE_KEY=<generated private key>
+```
+
+Do not commit or share the private key; keep the same key pair across
+deployments. Restart the backend. Customers must open their own card and
+explicitly enable notifications. For local testing use localhost; for public
+access HTTPS is required. On compatible iOS/iPadOS devices first add the web
+app to the Home Screen and open it there. Push registration is per browser
+and per merchant; disabling a merchant's messages does not disable other
+merchants. This feature is separate from the Super Admin WhatsApp commercial
+expiry reminders. See [Web Push](https://developer.mozilla.org/en-US/docs/Web/API/Push_API)
+and [WebKit Home Screen Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+
+### Google Wallet (optional, not enabled by default)
+
+Create a Google Wallet issuer account, enable the API, invite a Google service
+account as an issuer developer, and obtain the necessary production approval.
+Configure these only on the backend:
+
+```dotenv
+GOOGLE_WALLET_ENABLED=true
+GOOGLE_WALLET_ISSUER_ID=<issuer ID>
+WALLET_PUBLIC_ORIGIN=https://your-public-site.example
+GOOGLE_WALLET_SERVICE_ACCOUNT_FILE=/secure/path/to/service-account.json
+```
+
+Alternatively set `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON` to the secret JSON using
+your host's secret settings. The public HTTPS origin must serve the frontend,
+icons and API through the same origin. Do not expose the service account in
+the frontend. The customer can then request their Google Wallet pass, check
+provider preparation status, and save the actual pass via a signed Google
+link. The durable worker creates/updates the provider class and object,
+syncing stamps, redemption, branding and location changes. Cashier actions
+never wait on Google. If approval or credentials are missing the pass remains
+pending; no mock pass is issued. Google controls the proximity radius, timing
+and notification text; the customer's device permissions must allow it.
+
+See [Google Wallet loyalty cards](https://developers.google.com/wallet/retail/loyalty-cards)
+and [proximity notifications](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/trigger-push-notifications).
+The Apple Wallet unsigned field/location mapping is prepared, but Apple pass
+signing, certificates, registration/update web service and APNs are **not
+implemented/activated**. No Apple save button is presented.
+See [Apple Wallet passes](https://developer.apple.com/documentation/walletpasses).
+
+Live sending and Google pass issuance require actual credentials and supported
+devices; automated tests use a non-delivering provider fixture. CI uses
+isolated disposable MongoDB databases, not the merchant's production database.

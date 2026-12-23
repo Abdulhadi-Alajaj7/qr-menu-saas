@@ -9,6 +9,7 @@ import '@fontsource-variable/newsreader';
 import '@fontsource-variable/noto-sans-arabic';
 import './styles.css';
 import './program/program.css';
+import './marketing/marketing.css';
 import Landing, { NotFound } from './landing/Landing.jsx';
 import { LocaleProvider } from './design-system/locale.jsx';
 import { AnimationProvider } from './design-system/motion.jsx';

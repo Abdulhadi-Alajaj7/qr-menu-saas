@@ -12,6 +12,8 @@ async function fixture(page,role='owner',{loseResponse=false}={}){
  await page.addInitScript(()=>localStorage.setItem('vefa-loyalty.locale','en'));
  await page.route('**/api/v1/auth/refresh',r=>r.fulfill(role==='public'?{status:401,json:{error:{code:'UNAUTHORIZED'}}}:{json:{user:role==='cashier'?employee:user,accessToken:'fixture',expiresIn:900}}));
  await page.route('**/api/v1/loyalty/me',r=>r.fulfill({json:{merchant}}));
+ await page.route('**/api/v1/loyalty/settings',r=>r.fulfill({json:{contactPhone:'905362999005',plans:[]}}));
+ await page.route('**/api/v1/marketing/public/**',r=>r.fulfill({json:{configured:false,subscribed:false,googleWalletConfigured:false}}));
  await page.route('**/api/v1/program/**',async r=>{
   const req=r.request(),path=new URL(req.url()).pathname.replace('/api/v1/program',''),method=req.method(),body=method==='GET'?null:req.postDataJSON();
   if(path==='/owner/overview')return r.fulfill({json:{program:p,stats:{customers:1,visits:card.visits,redeemed:card.redeemed,returning:0,ready:card.ready?1:0},recent:[]}});
@@ -74,4 +76,79 @@ test('lost response retries exactly the same transaction identifier',async({page
  await page.getByRole('button',{name:c.stamp,exact:true}).click();await page.getByRole('button',{name:c.confirm,exact:true}).click();
  await page.getByRole('button',{name:c.retryOperation,exact:true}).click();await expect(page.getByRole('heading',{name:c.stampSuccess,exact:true})).toBeVisible();
  expect(mock.actions.length).toBe(2);expect(mock.actions[0]).toEqual(mock.actions[1]);
+});
+
+test('temporary password lock redirects deep links, rejects mismatch, then opens dashboard',async({page})=>{
+ const {marketingCopy}=await import('../src/marketing/copy.js'),{commercialCopy}=await import('../src/loyalty/copy.js');
+ const m=marketingCopy.en,a=commercialCopy.en;
+ await fixture(page);
+ let locked=true,requests=0;
+ await page.route('**/api/v1/loyalty/me',r=>r.fulfill({json:{merchant:{...merchant,mustChangePassword:locked}}}));
+ await page.route('**/api/v1/loyalty/me/password',r=>{
+  requests++;const b=r.request().postDataJSON();
+  if(b.currentPassword!=='temporary password')return r.fulfill({status:403,json:{error:{code:'INVALID_PASSWORD'}}});
+  locked=false;return r.fulfill({json:{merchant:{...merchant,mustChangePassword:false}}});
+ });
+ await page.goto('/dashboard/marketing');await expect(page).toHaveURL(/\/dashboard\/account$/);
+ await expect(page.getByText(m.passwordLocked,{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:m.marketing,exact:true})).toHaveCount(0);
+ await page.getByLabel(a.current,{exact:true}).fill('wrong password');
+ await page.getByLabel(a.newPassword,{exact:true}).fill('new strong test password');
+ await page.getByLabel(m.confirmPassword,{exact:true}).fill('different strong password');
+ await page.getByRole('button',{name:a.save,exact:true}).click();
+ await expect(page.getByText(m.passwordMismatch,{exact:true})).toBeVisible();expect(requests).toBe(0);
+ await page.getByLabel(m.confirmPassword,{exact:true}).fill('new strong test password');
+ await page.getByRole('button',{name:a.save,exact:true}).click();await expect(page.getByText(m.passwordWrong,{exact:true})).toBeVisible();
+ await page.getByLabel(a.current,{exact:true}).fill('temporary password');await page.getByRole('button',{name:a.save,exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard$/);await expect(page.getByText(m.passwordChanged,{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:m.marketing,exact:true})).toBeVisible();await expect(page.locator('.vp-metric')).toHaveCount(5);
+});
+
+test('merchant composes targeted campaign, saves automatic rule and coordinates, RTL mobile',async({page})=>{
+ const {marketingCopy}=await import('../src/marketing/copy.js'),m=marketingCopy.en;
+ await fixture(page);
+ let campaigns=[],saved,submitted;
+ const settings={revision:1,timezone:'Europe/Istanbul',location:null,rules:['ready','one_left','inactive'].map(kind=>({kind,enabled:false,title:kind,body:'Come visit',days:10}))};
+ await page.route(/\/api\/v1\/marketing\/owner(?:\/.*)?$/,r=>{
+  const req=r.request(),url=new URL(req.url());
+  if(url.pathname.endsWith('/campaigns')){submitted=req.postDataJSON();const campaign={...submitted,id:'1234567890abcdef12345678',state:'queued',scheduledAt:new Date().toISOString(),counts:{accepted:0,failed:0,attempted:0,skipped:0}};campaigns=[campaign,...campaigns];return r.fulfill({status:201,json:{campaign}});}
+  if(url.pathname.endsWith('/settings')){saved=req.postDataJSON();return r.fulfill({json:{settings:{...saved,revision:2}}});}
+  return r.fulfill({json:{settings:saved??settings,programEnabled:true,pushConfigured:true,subscribers:4,campaigns,automatic:{accepted:1},wallet:{apple:'setup_required',google:'configured'}}});
+ });
+ await page.goto('/dashboard/marketing');await expect(page.getByRole('heading',{name:m.marketing,exact:true})).toBeVisible();
+ await page.getByLabel(m.title,{exact:false}).fill('Happy hour');await page.getByRole('textbox',{name:m.body,exact:false}).fill('Come back for coffee');
+ await page.getByRole('combobox',{name:m.audience}).selectOption('one_left');
+ const send=page.getByRole('button',{name:m.send,exact:true});await expect(send).toBeDisabled();
+ await page.getByLabel(m.confirm).check();await expect(send).toBeEnabled();await send.click();
+ await expect(page.getByRole('heading',{name:'Happy hour',exact:true})).toBeVisible();expect(submitted.audience).toBe('one_left');expect(submitted.confirmed).toBe(true);expect(submitted.requestId).toMatch(/^[a-f0-9-]{36}$/);
+ await page.getByRole('button',{name:m.rules,exact:true}).click();
+ await page.locator('.vm-rule').nth(0).getByLabel(m.enabled).check();
+ await page.getByLabel(m.latitude).fill('39.9');await page.getByLabel(m.longitude).fill('32.8');await page.getByLabel(m.label).fill('Cafe');
+ await page.getByRole('button',{name:m.saveRules}).click();await expect(page.getByText(m.saveSuccess,{exact:true})).toBeVisible();expect(saved.rules[0].enabled).toBe(true);expect(saved.location).toEqual({latitude:39.9,longitude:32.8,label:'Cafe'});
+ await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');await expect(page.locator('html')).toHaveAttribute('dir','rtl');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
+
+test('customer must explicitly opt in, can opt out and see pending Google pass',async({page})=>{
+ const {marketingCopy}=await import('../src/marketing/copy.js'),m=marketingCopy.en;
+ const mock=await fixture(page,'public');
+ await page.addInitScript(()=>{
+  window.permissionRequests=0;let sub=null;
+  const registration={pushManager:{getSubscription:async()=>sub,subscribe:async()=>sub={endpoint:'https://fcm.googleapis.com/fcm/send/fixture',toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/fixture',keys:{auth:'fake',p256dh:'fake'},expirationTime:null})}}};
+  Object.defineProperty(window,'Notification',{value:{requestPermission:async()=>{window.permissionRequests++;return 'granted';}}});
+  Object.defineProperty(window,'PushManager',{value:function(){}});
+  Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>registration,register:async()=>registration,ready:Promise.resolve(registration)}});
+ });
+ let consent=false,subscriptionCount=0;
+ await page.route('**/api/v1/marketing/public/**',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path.endsWith('/subscribe')){consent=true;subscriptionCount++;expect(r.request().postDataJSON().secret).toBe(mock.secret);return r.fulfill({json:{subscribed:true}});}
+  if(path.endsWith('/unsubscribe')){consent=false;return r.fulfill({json:{subscribed:false}});}
+  return r.fulfill({json:{configured:true,publicKey:'AQID',subscribed:consent,googleWalletConfigured:true}});
+ });
+ await page.route('**/api/v1/wallet/public/**',r=>r.fulfill({json:{state:'pending'}}));
+ await page.goto('/card/'+slug);await page.getByRole('button',{name:c.join,exact:true}).click();
+ await expect(page.getByRole('button',{name:m.optIn,exact:true})).toBeVisible();expect(await page.evaluate(()=>window.permissionRequests)).toBe(0);expect(subscriptionCount).toBe(0);
+ await page.getByRole('button',{name:m.optIn,exact:true}).click();await expect(page.getByText(m.subscribed,{exact:true})).toBeVisible();expect(subscriptionCount).toBe(1);
+ await page.getByRole('button',{name:m.optOut,exact:true}).click();await expect(page.getByRole('button',{name:m.optIn,exact:true})).toBeVisible();expect(consent).toBe(false);
+ await page.getByRole('button',{name:m.saveWallet,exact:true}).click();await expect(page.getByText(m.walletPreparing,{exact:true})).toBeVisible();
 });

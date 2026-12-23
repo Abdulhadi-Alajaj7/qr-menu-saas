@@ -7,3 +7,8 @@ Phase 2 removes unrelated QR menu routes, models, views, scripts and tests from 
 Phase 2 scope: administration, merchant account/subscription management, animated marketing preview. Phase 3 implements real customer cards, branded program configuration, merchant dashboard, tenant-scoped cashier accounts, QR/manual checkout, atomic stamp and redemption history. The landing demo remains explicitly simulated. The working name Vefa is not a final brand approval. Contact phone must be configured by the administrator or backend environment; user phone/credentials are not committed. Official WhatsApp templates and credentials remain necessary for actual automatic delivery.
 
 See README.md for setup, verification, and remaining scope.
+
+Phase 4 adds consent-based browser push, campaign history/scheduling and automatic
+rules, merchant coordinates, Google Wallet issuer integration behind an explicit
+server flag, and merchant password-lock UX. Apple Wallet signing and update
+services are still pending. See the Phase 4 README section for activation.

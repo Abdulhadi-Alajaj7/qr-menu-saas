@@ -8,6 +8,11 @@ export function createProgramRoutes({authService,programService=createProgramSer
  const r=Router(),s=programService;
  r.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();},limit(300));
  const owner=[requireAuth(authService),requireRoles('owner')],cashier=[requireAuth(authService),requireRoles('owner','cashier')];
+ r.get('/public/:slug/manifest',async(req,res)=>{
+  const {program}=await s.publicProgram(req.params.slug);
+  const path='/card/'+program.slug;
+  res.type('application/manifest+json').json({id:path,name:program.name+' · Vefa',short_name:program.name.slice(0,24),start_url:path,scope:'/',display:'standalone',theme_color:program.color,background_color:'#f4f6f0',icons:[{src:'/icons/vefa-192.png',sizes:'192x192',type:'image/png'},{src:'/icons/vefa-512.png',sizes:'512x512',type:'image/png'}]});
+ });
  r.get('/public/:slug',async(req,res)=>res.json(await s.publicProgram(req.params.slug)));
  r.post('/public/:slug/card',requireJson,limit(180),async(req,res)=>res.json(await s.publicCard(req.params.slug,req.body)));
  r.get('/owner/overview',...owner,async(req,res)=>res.json(await s.overview(req.auth)));

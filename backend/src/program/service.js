@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import {randomBytes} from 'node:crypto';
-import {User,RefreshSession,LoyaltyProgram,LoyaltyCard,LoyaltyEvent} from '../models/index.js';
+import {User,RefreshSession,LoyaltyProgram,LoyaltyCard,LoyaltyEvent,WalletBinding} from '../models/index.js';
 import {hashPassword,verifyPassword} from '../utils/password.js';
 import {ApiError,unauthorized} from '../utils/api-error.js';
 import {invalid,text,membershipStatus} from '../loyalty/rules.js';
@@ -8,7 +8,7 @@ import {fields,isId,isSecret,isSlug,programInput,operationInput,lookupValue,appl
 
 const transaction=fn=>mongoose.connection.transaction(fn);
 const q=(query,session)=>session?query.session(session):query;
-const currentOwner=u=>u?.role==='owner'&&u.status==='active'&&membershipStatus(u.loyalty)!=='expired';
+export const currentOwner=u=>u?.role==='owner'&&u.status==='active'&&membershipStatus(u.loyalty)!=='expired';
 const staffDto=u=>({id:String(u._id),name:u.name,email:u.email,status:u.status,revision:u.staff.revision??0,mustChangePassword:u.staff.mustChangePassword,createdAt:u.createdAt});
 const auditDto=e=>({id:String(e._id),kind:e.kind,code:e.code,actorName:e.actorName,stamps:e.stamps,reward:e.reward,createdAt:e.createdAt});
 const stale=()=>new ApiError(409,'CONCURRENT_CHANGE','Reload the latest version');
@@ -19,7 +19,7 @@ const epochFilter=auth=>auth.authEpoch===0?{$or:[{authEpoch:0},{authEpoch:{$exis
 
 /** Every write serializes on the owning account. A concurrent suspension,
  * renewal, password reset, card operation or staff action cannot race the gate. */
-async function gate(auth,session,{ownerOnly=false}={}){
+export async function gate(auth,session,{ownerOnly=false}={}){
  const {user}=auth;
  if(!['owner','cashier'].includes(user.role)||(ownerOnly&&user.role!=='owner'))throw unavailable();
  const actor=await q(User.findOne({_id:user.id,role:user.role,status:'active',...epochFilter(auth)}),session).lean();
@@ -72,7 +72,9 @@ export function createProgramService(){
      const [p]=await LoyaltyProgram.create([{ownerId,slug:token(),...data,revision:1}],{session});return {program:programDto(p)};
     }
     const p=await LoyaltyProgram.findOneAndUpdate({ownerId,revision:expected},{$set:data,$inc:{revision:1}},{session,runValidators:true,returnDocument:'after'}).lean();
-    if(!p)throw stale();return {program:programDto(p)};
+    if(!p)throw stale();
+    await WalletBinding.updateMany({ownerId},{$inc:{version:1},$set:{dirty:true,nextAttemptAt:new Date()}},{session});
+    return {program:programDto(p)};
    });
   },
   async publicProgram(slug){const {p,available}=await lookupProgram(slug);return {program:programDto(p),available};},
@@ -127,6 +129,7 @@ export function createProgramService(){
     const changed=await LoyaltyCard.findOneAndUpdate({_id:card._id,ownerId,revision:input.revision},{$set:patch},{session,returnDocument:'after',runValidators:true}).lean();
     if(!changed)throw conflict();
     const [event]=await LoyaltyEvent.create([{ownerId,programId:p._id,cardId:card._id,actorId:actor._id,actorName:actor.name,kind:input.kind,requestId:input.requestId,beforeRevision:card.revision,afterRevision:changed.revision,stamps:changed.stamps,reward:card.reward,code:card.code}],{session});
+    await WalletBinding.updateMany({ownerId,cardId:card._id},{$inc:{version:1},$set:{dirty:true,nextAttemptAt:new Date()}},{session});
     return {card:cardDto(changed),replayed:false,event:auditDto(event)};
    });
   },

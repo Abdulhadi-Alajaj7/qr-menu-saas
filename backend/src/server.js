@@ -1,17 +1,21 @@
 import { reminderConfig, startReminderWorker } from './loyalty/reminders.js';
+import { googleConfig } from './wallet/google.js';
+import { startWalletWorker } from './wallet/service.js';
+import { pushConfig } from './marketing/push.js';
+import { startMarketingWorker } from './marketing/worker.js';
 import { createApp } from './app.js';
 import { getConfig } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 
 async function main() {
   let server;
-  let stopReminders=()=>{};
+  let stopReminders=()=>{},stopMarketing=()=>{},stopWallet=()=>{};
   let shuttingDown = false;
 
   async function shutdown(exitCode = 0) {
     if (shuttingDown) return;
     shuttingDown = true;
-    stopReminders();
+    stopReminders();stopMarketing();stopWallet();
     const shutdownTimer = setTimeout(() => process.exit(1), 10000);
     shutdownTimer.unref();
     try {
@@ -32,16 +36,18 @@ async function main() {
 
   try {
     const config = getConfig();
-    const reminders=reminderConfig();
+    const reminders=reminderConfig(),walletConfig=googleConfig(),marketingConfig={...pushConfig(),googleEnabled:walletConfig.enabled};
     await connectDatabase(config);
     console.log('MongoDB connected');
-    server = createApp({ config }).listen(config.port);
+    server = createApp({ config,marketingConfig,walletConfig }).listen(config.port);
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);
       server.once('error', reject);
     });
     console.log(`API listening on port ${config.port}`);
     stopReminders=startReminderWorker(reminders);
+    stopMarketing=startMarketingWorker(marketingConfig);
+    stopWallet=startWalletWorker(walletConfig);
 
     process.once('SIGINT', () => void shutdown());
     process.once('SIGTERM', () => void shutdown());
