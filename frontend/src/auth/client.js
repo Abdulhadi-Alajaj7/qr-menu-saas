@@ -50,7 +50,7 @@ export function normalizeUser(user) {
     typeof user.email !== 'string' || !['owner', 'super_admin'].includes(user.role) || user.status !== 'active') {
     throw new Error('Invalid session response');
   }
-  return { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status, ...(user.merchant===true?{merchant:true,phone:user.phone}:{}) };
 }
 
 export function normalizeSession(data) {

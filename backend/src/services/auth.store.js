@@ -3,6 +3,7 @@ import { MAX_REFRESH_ROTATIONS } from '../utils/auth-tokens.js';
 
 export function createMongoAuthStore() {
   return {
+    findUserByPhone: phone => User.findOne({ phone, role: 'owner', 'loyalty.phoneVerifiedAt': { $type: 'date' } }).select('+passwordHash').lean(),
     findUserByEmail: email => User.findOne({ email }).select('+passwordHash').lean(),
     findUserById: id => User.findById(id).lean(),
     createUser: data => User.create(data),

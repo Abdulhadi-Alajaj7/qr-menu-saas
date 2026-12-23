@@ -1,3 +1,4 @@
+import MerchantWorkspace from '../loyalty/MerchantWorkspace.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, NavLink, Navigate, useLocation, matchPath } from 'react-router-dom';
@@ -219,5 +220,5 @@ function DashboardShell({user}) {
   </div>;
 }
 
-function OwnedDashboard(){const {user}=useSelector(selectAuth);return <DashboardShell key={user.id} user={user}/>;}
+function OwnedDashboard(){const {user}=useSelector(selectAuth);return user.merchant?<MerchantWorkspace key={user.id}/>:<DashboardShell key={user.id} user={user}/>;}
 export default function OwnerDashboard(){return <RequireRole role="owner"><OwnedDashboard/></RequireRole>;}

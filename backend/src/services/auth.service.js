@@ -15,7 +15,8 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
-    status: user.status
+    status: user.status,
+    ...(user.loyalty ? { merchant: true, phone: user.phone } : {})
   };
 }
 
@@ -57,9 +58,9 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
     },
 
     async login({ email, password }) {
-      const user = await store.findUserByEmail(email);
+      const user = await (email.includes("@") ? store.findUserByEmail(email) : store.findUserByPhone?.(email));
       const valid = await verifyPassword(password, user?.passwordHash);
-      if (!user || !valid || user.status !== 'active') throw invalidCredentials();
+      if (!user || !valid || user.status !== 'active' || (user.loyalty && email.includes('@'))) throw invalidCredentials();
       return issueSession(user);
     },
 

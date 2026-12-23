@@ -1,14 +1,17 @@
+import { reminderConfig, startReminderWorker } from './loyalty/reminders.js';
 import { createApp } from './app.js';
 import { getConfig } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 
 async function main() {
   let server;
+  let stopReminders=()=>{};
   let shuttingDown = false;
 
   async function shutdown(exitCode = 0) {
     if (shuttingDown) return;
     shuttingDown = true;
+    stopReminders();
     const shutdownTimer = setTimeout(() => process.exit(1), 10000);
     shutdownTimer.unref();
     try {
@@ -29,6 +32,7 @@ async function main() {
 
   try {
     const config = getConfig();
+    const reminders=reminderConfig();
     await connectDatabase(config);
     console.log('MongoDB connected');
     server = createApp({ config }).listen(config.port);
@@ -37,6 +41,7 @@ async function main() {
       server.once('error', reject);
     });
     console.log(`API listening on port ${config.port}`);
+    stopReminders=startReminderWorker(reminders);
 
     process.once('SIGINT', () => void shutdown());
     process.once('SIGTERM', () => void shutdown());

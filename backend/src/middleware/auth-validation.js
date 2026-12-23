@@ -1,3 +1,4 @@
+import { phoneNumber } from '../loyalty/rules.js';
 import { ApiError } from '../utils/api-error.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,5 +52,5 @@ export function registerInput(body) {
 
 export function loginInput(body) {
   fields(body, ['email', 'password']);
-  return { email: email(body.email), password: password(body.password, 1) };
+  return { email: typeof body.email === "string" && !body.email.includes("@") ? phoneNumber(body.email) : email(body.email), password: password(body.password, 1) };
 }

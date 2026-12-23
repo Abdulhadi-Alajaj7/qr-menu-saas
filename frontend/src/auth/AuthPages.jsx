@@ -1,3 +1,4 @@
+import {RegistrationForm} from '../loyalty/public.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -137,8 +138,8 @@ function AuthForm({ mode }) {
     <form ref={formRef} noValidate onSubmit={submit}>
       {isRegister&&<AuthField name="name" label={c.name} placeholder={c.namePlaceholder} value={values.name} onChange={edit('name')}
         error={errors.name?c[errors.name]:undefined} autoComplete="name" busy={busy}/>}
-      <AuthField name="email" label={c.email} placeholder={c.emailPlaceholder} type="email" value={values.email} onChange={edit('email')}
-        error={errors.email?c[errors.email]:undefined} autoComplete="email" busy={busy}/>
+      <AuthField name="email" label={c.email} placeholder={c.emailPlaceholder} type="text" value={values.email} onChange={edit('email')}
+        error={errors.email?c[errors.email]:undefined} autoComplete="username" busy={busy}/>
       <AuthField name="password" label={c.password} placeholder={isRegister?c.newPasswordPlaceholder:c.passwordPlaceholder}
         value={values.password} onChange={edit('password')} error={errors.password?c[errors.password]:undefined}
         hint={isRegister?c.passwordHint:undefined} autoComplete={isRegister?'new-password':'current-password'} password busy={busy}/>
@@ -157,7 +158,7 @@ function AuthForm({ mode }) {
       {auth.phase==='unavailable'&&!serverError&&<p className="auth-session-hint auth-session-unavailable" role="status">{c.connection}</p>}
     </form>
     <div className="auth-switch-page">{isRegister?c.already:c.newAccount}{' '}
-      {isRegister?<Link to="/login">{c.login}</Link>:<a href="/#contact">{c.contact}</a>}
+      {isRegister?<Link to="/login">{c.login}</Link>:<Link to="/register">{c.contact}</Link>}
     </div>
   </m.div>;
 }
@@ -171,7 +172,7 @@ export function AuthPage({ mode }) {
   return <main className="auth-layout">
     <div className="auth-main">
       <header className="auth-header"><Brand/><LanguageControl/></header>
-      <div className="auth-area"><BackLink/><AuthForm key={mode} mode={mode}/></div>
+      <div className="auth-area"><BackLink/>{mode==='register'?<RegistrationForm/>:<AuthForm key={mode} mode={mode}/>}</div>
     </div>
     <AuthVisual/>
   </main>;

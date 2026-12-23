@@ -17,6 +17,7 @@ import { createMediaUploadRoutes, createOwnedMediaRoutes, createPublicMediaRoute
 import { createMediaService } from './services/media.service.js';
 import { createAdminRoutes } from './routes/admin.routes.js';
 import { createAdminService } from './services/admin.service.js';
+import { createLoyaltyRoutes } from './loyalty/routes.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
 export function createApp({ config, checkDatabase, authService, restaurantService, menuService, publishingService, subscriptionService, analyticsService, mediaService, adminService } = {}) {
@@ -42,6 +43,16 @@ export function createApp({ config, checkDatabase, authService, restaurantServic
     service,
     production: config.nodeEnv === 'production'
   }));
+  app.use('/api/v1/loyalty', createLoyaltyRoutes({authService:service}));
+  // Prevent newly provisioned loyalty merchants from using legacy menu and mock-checkout APIs.
+  app.use(['/api/v1/restaurants','/api/v1/media','/api/v1/subscriptions'], async (req,res,next)=>{
+    const token=req.get('authorization');
+    if(token?.startsWith('Bearer ')){
+      const auth=await service.authenticate(token.slice(7));
+      if(auth.user.merchant) return res.status(403).json({error:{code:'LEGACY_MODULE_UNAVAILABLE'}});
+    }
+    next();
+  });
   app.use('/api/v1/admin', createAdminRoutes({ authService: service, adminService: admin }));
   app.use('/api/v1/subscriptions', createSubscriptionRoutes({ authService: service, subscriptionService: subscriptions }));
   app.use('/api/v1/media', createOwnedMediaRoutes({ authService: service, mediaService: media }));

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { bearerToken, requireAuth } from '../middleware/auth.js';
-import { loginInput, registerInput, requireJson, requireCookieActionHeader } from '../middleware/auth-validation.js';
+import { loginInput, requireJson, requireCookieActionHeader } from '../middleware/auth-validation.js';
 
 export const REFRESH_COOKIE = 'qr_refresh';
 
@@ -40,7 +40,7 @@ export function createAuthRoutes({ service, production }) {
   }
 
   router.post('/register', credentialLimiter, requireJson, async (req, res) => {
-    sendSession(res, await service.register(registerInput(req.body)), 201);
+    res.status(403).json({error:{code:'REGISTRATION_CLOSED',message:'Request an account via WhatsApp'}});
   });
 
   router.post('/login', credentialLimiter, requireJson, async (req, res) => {

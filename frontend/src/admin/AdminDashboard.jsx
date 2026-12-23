@@ -1,3 +1,4 @@
+import AdminCommercial, {commercialTitle} from '../loyalty/AdminCommercial.jsx';
 import {useEffect,useId,useRef,useState} from 'react';
 import {useSelector} from 'react-redux';
 import {Link,NavLink,Navigate,useLocation,useSearchParams,matchPath} from 'react-router-dom';
@@ -17,7 +18,7 @@ import '../owner/owner.css';
 import './admin.css';
 
 const initial={loading:true,data:null,error:null};
-function useCopy(){const l=useLocale();return {...l,c:adminCopy[l.locale],auth:authCopy[l.locale]};}
+function useCopy(){const l=useLocale();return {...l,c:{...adminCopy[l.locale],commercial:commercialTitle(l.locale)},auth:authCopy[l.locale]};}
 function date(value,locale){return value?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'—';}
 function useResource(key,load){
  const [revision,setRevision]=useState(0),[result,setResult]=useState(null),stamp=key+':'+revision;
@@ -165,9 +166,9 @@ function RecordDetail({kind,id}){
  </>;
 }
 function AdminShell({user}){
- const {c,auth,direction}=useCopy(),{press}=useAnimation(),loc=useLocation(),path=loc.pathname,ownerMatch=matchPath('/admin/owners/:id',path),restaurantMatch=matchPath('/admin/restaurants/:id',path),kind=ownerMatch?'owners':restaurantMatch?'restaurants':path==='/admin'||path==='/admin/'?'overview':path==='/admin/owners'?'owners':path==='/admin/restaurants'?'restaurants':path==='/admin/audit'?'audit':null;
+ const {c,auth,direction}=useCopy(),{press}=useAnimation(),loc=useLocation(),path=loc.pathname,ownerMatch=matchPath('/admin/owners/:id',path),restaurantMatch=matchPath('/admin/restaurants/:id',path),kind=ownerMatch?'owners':restaurantMatch?'restaurants':path==='/admin'||path==='/admin/'?'overview':path==='/admin/owners'?'owners':path==='/admin/restaurants'?'restaurants':path==='/admin/audit'?'audit':path==='/admin/commercial'?'commercial':null;
  const [signingOut,setSigningOut]=useState(false),[error,setError]=useState(false),busy=useRef(false),main=useRef(null),previous=useRef(path);
- const items=[['overview','/admin',LayoutDashboard],['owners','/admin/owners',Users],['restaurants','/admin/restaurants',Store],['audit','/admin/audit',History]],Arrow=direction==='rtl'?ArrowLeft:ArrowRight;
+ const items=[['overview','/admin',LayoutDashboard],['commercial','/admin/commercial',CreditCard],['owners','/admin/owners',Users],['restaurants','/admin/restaurants',Store],['audit','/admin/audit',History]],Arrow=direction==='rtl'?ArrowLeft:ArrowRight;
  useEffect(()=>{if(kind)document.title='Vefa · '+c[kind];if(previous.current!==path){main.current?.focus();previous.current=path;}},[kind,c,path]);
  async function signOut(){if(busy.current)return;busy.current=true;setSigningOut(true);setError(false);try{await logout();}catch{setError(true);}finally{busy.current=false;setSigningOut(false);}}
  if(!kind)return <Navigate to="/admin" replace/>;
@@ -179,7 +180,7 @@ function AdminShell({user}){
   <div className="owner-body">
    <header className="owner-topbar"><div className="owner-mobile-brand"><Brand/></div><div className="owner-breadcrumb"><span>{c.panel}</span><Arrow size={15} aria-hidden/><strong>{c[kind]}</strong></div><div className="owner-header-actions"><LanguageControl/><Button variant="secondary" icon={LogOut} loading={signingOut} onClick={signOut}>{signingOut?auth.loggingOut:auth.logout}</Button></div></header>
    <main id="admin-main" ref={main} tabIndex={-1} className="owner-main">{error&&<p className="auth-alert" role="alert">{c.logoutError}</p>}
-    {kind==='overview'?<Overview user={user}/>:ownerMatch||restaurantMatch?<RecordDetail key={path} kind={kind} id={(ownerMatch??restaurantMatch).params.id}/>:<RecordList key={path+loc.search} kind={kind}/>}
+    {kind==='commercial'?<AdminCommercial/>:kind==='overview'?<Overview user={user}/>:ownerMatch||restaurantMatch?<RecordDetail key={path} kind={kind} id={(ownerMatch??restaurantMatch).params.id}/>:<RecordList key={path+loc.search} kind={kind}/>}
    </main>
   </div>
  </div>;

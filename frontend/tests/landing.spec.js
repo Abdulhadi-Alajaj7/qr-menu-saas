@@ -21,7 +21,7 @@ for (const locale of ['tr','ar','en']) {
       const sizes = await page.evaluate(()=>({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       expect(sizes.scroll).toBeLessThanOrEqual(sizes.width+1);
       await expect(page.getByRole('link',{name:landingCopy[locale].login}).first()).toHaveAttribute('href','/login');
-      await expect(page.locator('a[href="/register"]')).toHaveCount(0);
+      await expect(page.locator('a[href="/register"]')).toHaveCount(2);
     });
   }
 }

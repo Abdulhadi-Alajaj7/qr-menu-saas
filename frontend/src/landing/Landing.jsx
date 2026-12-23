@@ -1,3 +1,4 @@
+import {Plans,useCommercial} from '../loyalty/public.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -11,8 +12,6 @@ import './landing.css';
 const brand = 'Vefa'; // Working name; finalize with the product owner.
 const featureIcons = [Wallet, ScanLine, Bell, ChartNoAxesCombined];
 const stepIcons = [QrCode, Smartphone, Gift];
-const configuredNumber = String(import.meta.env.VITE_CONTACT_WHATSAPP || '').replace(/^\+/, '');
-const contactUrl = /^[1-9]\d{7,14}$/.test(configuredNumber) ? 'https://wa.me/' + configuredNumber : null;
 function useCopy() {
   const context = useLocale();
   return { ...context, c: landingCopy[context.locale] };
@@ -22,9 +21,10 @@ function Brand() {
 }
 function Header() {
   const { c, locale, setLocale } = useCopy();
+  const {c:commercial}=useCommercial();
   const auth = useSelector(selectAuth);
   const [open,setOpen] = useState(false);
-  const nav = [[c.navFeatures,'#features'],[c.navDemo,'#demo'],[c.navFaq,'#faq']];
+  const nav = [[c.navFeatures,'#features'],[c.navDemo,'#demo'],[commercial.plans,'#plans'],[c.navFaq,'#faq']];
   useEffect(() => {
     if (!open) return;
     const onKey = event => { if (event.key === 'Escape') setOpen(false); };
@@ -39,7 +39,7 @@ function Header() {
       <Link className="lo-login" to={auth.phase==='authenticated'?workspacePath(auth.user.role):'/login'}>{auth.phase==='authenticated'?c.workspace:c.login}</Link>
       <button className="lo-menu-toggle" type="button" aria-label={open?c.closeMenu:c.openMenu} aria-expanded={open} aria-controls="lo-mobile-nav" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
     </div>
-    {open&&<nav id="lo-mobile-nav" className="lo-mobile-nav">{nav.map(([label,href])=><a key={href} href={href} onClick={()=>setOpen(false)}>{label}</a>)}<a href="#contact" onClick={()=>setOpen(false)}>{c.trial}</a></nav>}
+    {open&&<nav id="lo-mobile-nav" className="lo-mobile-nav">{nav.map(([label,href])=><a key={href} href={href} onClick={()=>setOpen(false)}>{label}</a>)}<Link to="/register" onClick={()=>setOpen(false)}>{c.trial}</Link></nav>}
   </div></header>;
 }
 function StampCard({count=4,mode='stamp'}) {
@@ -50,7 +50,7 @@ function StampCard({count=4,mode='stamp'}) {
     <p className="lo-card-reward">{isStamp?c.reward:c.balanceReward}</p>
     {isStamp?<div className="lo-stamps" role="img" aria-label={count+' / 6 '+c.stamps}>{Array.from({length:6},(_,i)=><span key={i} className={i<count?'filled':''}>{i<count?<Check size={21}/>:<Coffee size={21}/>}</span>)}</div>:
       <div className="lo-balance"><strong>{count}<small> / 10</small></strong><div className="lo-balance-track"><span style={{width:count*10+'%'}}/></div></div>}
-    <div className="lo-card-bottom"><span>{isStamp?c.stamps:c.balance}</span>{isStamp&&<strong dir="ltr">{count} / 6</strong>}<QrCode size={26} aria-hidden/></div>
+    <div className="lo-card-bottom"><span>{isStamp?c.stamps:c.balance}</span>{isStamp&&<strong dir="ltr">{count} / 6</strong>}<span className="commercial-card-code"><QrCode size={34} aria-hidden/><span className="commercial-manual-code" dir="ltr">5839 2741</span></span></div>
   </div>;
 }
 function Hero() {
@@ -59,7 +59,7 @@ function Hero() {
     <div className="lo-hero-content">
       <h1>{c.heroLine1}<span>{c.heroLine2}</span></h1>
       <p>{c.heroDescription}</p>
-      <div className="lo-hero-actions"><a className="lo-btn lo-primary" href="#contact">{c.trial}<ArrowUpRight size={19} aria-hidden/></a><a className="lo-btn lo-secondary" href="#demo">{c.explore}<ArrowDown size={17} aria-hidden/></a></div>
+      <div className="lo-hero-actions"><Link className="lo-btn lo-primary" to="/register">{c.trial}<ArrowUpRight size={19} aria-hidden/></Link><a className="lo-btn lo-secondary" href="#demo">{c.explore}<ArrowDown size={17} aria-hidden/></a></div>
       <div className="lo-benefits">{[c.noApp,c.noCard,c.noDevice].map(label=><span key={label}><CircleCheck size={16} aria-hidden/>{label}</span>)}</div>
     </div>
     <div className="lo-hero-visual">
@@ -80,6 +80,7 @@ function Workflow() {
 }
 function Demo() {
   const {c}=useCopy();
+  const {c:commercial}=useCommercial();
   const [mode,setMode]=useState('stamp');
   const [stamps,setStamps]=useState(4);
   const [balance,setBalance]=useState(7);
@@ -95,7 +96,7 @@ function Demo() {
   function reset(){setStamps(4);setBalance(7);setMessage(false);}
   return <section id="demo" className="lo-demo"><div className="lo-shell lo-demo-grid">
     <div><h2>{c.demoTitle}</h2><p>{c.demoDescription}</p><div role="group" aria-label={c.customer} className="lo-modes"><button type="button" aria-pressed={mode==='stamp'} onClick={()=>{setMode('stamp');setMessage(false);}}>{c.modeStamp}</button><button type="button" aria-pressed={mode==='balance'} onClick={()=>{setMode('balance');setMessage(false);}}>{c.modeBalance}</button></div><div className="lo-cashier"><strong><ScanLine size={20} aria-hidden/> {c.cashier}</strong><p role="status">{message?c.used:terminal?(mode==='stamp'?c.ready:c.depleted):(mode==='stamp'?(6-stamps)+' '+c.remaining:balance+' / 10 '+c.balance)}</p><button className="lo-btn lo-primary" type="button" onClick={advance}>{mode==='stamp'?(terminal?c.redeem:c.add):(terminal?c.refill:c.deduct)}<Check size={18}/></button><button className="lo-reset" type="button" onClick={reset}>{c.reset}</button></div></div>
-    <div className="lo-demo-card"><StampCard count={count} mode={mode}/><small>{c.sample}</small></div>
+    <div className="lo-demo-card"><StampCard count={count} mode={mode}/><small>{c.sample} · {commercial.codeHint}</small></div>
   </div></section>;
 }
 function FAQ() {
@@ -104,12 +105,13 @@ function FAQ() {
 }
 function Contact() {
   const {c}=useCopy();
-  return <section id="contact" className="lo-contact lo-shell"><div><h2>{c.contactTitle}</h2><p>{c.contactText}</p></div><div>{contactUrl?<a className="lo-btn lo-primary" href={contactUrl} target="_blank" rel="noreferrer"><MessageCircle size={20}/>{c.contact}</a>:<><a className="lo-btn lo-primary" href="#demo">{c.explore}<ArrowDown size={18}/></a><small>{c.contactUnavailable}</small></>}</div></section>;
+  const {c:commercial}=useCommercial();
+  return <section id="contact" className="lo-contact lo-shell"><div><h2>{c.contactTitle}</h2><p>{c.contactText}</p></div><div><Link className="lo-btn lo-primary" to="/register"><MessageCircle size={20}/>{commercial.register}</Link></div></section>;
 }
 export default function Landing() {
   const {c}=useCopy();
   useEffect(()=>{document.title=brand+' · '+c.heroLine2;document.querySelector('meta[name="description"]')?.setAttribute('content',c.heroDescription);},[c]);
-  return <div className="lo-landing"><a className="skip-link" href="#lo-main">{c.skip}</a><Header/><main id="lo-main"><Hero/><Features/><Workflow/><Demo/><FAQ/><Contact/></main><footer className="lo-footer lo-shell"><Brand/><div><strong>{c.footer}</strong><small>{c.previewNotice}</small></div><Link to="/login">{c.login}</Link></footer></div>;
+  return <div className="lo-landing"><a className="skip-link" href="#lo-main">{c.skip}</a><Header/><main id="lo-main"><Hero/><Features/><Workflow/><Demo/><Plans/><FAQ/><Contact/></main><footer className="lo-footer lo-shell"><Brand/><div><strong>{c.footer}</strong><small>{c.previewNotice}</small></div><Link to="/login">{c.login}</Link></footer></div>;
 }
 export function NotFound() {
   const {c}=useCopy();
