@@ -28,7 +28,7 @@ function CustomerPage({slug}){
    const {data}=await publicApi.post('/'+slug+'/card',{secret:secret.current,create:true});if(live.current&&job===request.current){accept(data);setMissing(false);}
   }catch(e){if(live.current&&job===request.current)setError(message(e,c));}finally{joining.current=false;if(live.current)setBusy(false);}
  }
- return <div className="vp-customer"><header><Link to="/" className="vp-brand"><Gift size={23}/> Vefa<span>.</span></Link><LanguageControl/></header><main className="vp-customer-main">
+ return <div className="vp-customer"><header><Link to="/" className="vp-brand"><Gift size={23}/> <b dir="ltr">Vefa<span>.</span></b></Link><LanguageControl/></header><main className="vp-customer-main">
  {loading&&!program?<div className="vp-panel vp-state" role="status">{c.loading}</div>:!program?<div className="vp-panel vp-state"><Notice error>{error??c.cardMissing}</Notice><button className="vp-btn secondary" onClick={()=>load()}>{c.retry}</button></div>:<>
  <div className="vp-customer-intro"><span>{program.logo?<img src={program.logo} alt=""/>:<Gift size={30}/>}</span><h1>{program.name}</h1><p>{c.customerWelcome}</p></div>
  <CardArt program={program} card={card}/>
