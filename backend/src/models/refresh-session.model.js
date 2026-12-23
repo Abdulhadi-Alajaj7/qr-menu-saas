@@ -3,6 +3,7 @@ import { reference } from './shared.js';
 
 const refreshSessionSchema = new mongoose.Schema({
   userId: reference('User'),
+  authEpoch: {type:Number,default:0,min:0},
   tokenHash: { type: String, match: /^[a-f0-9]{64}$/, required: true, select: false },
   usedTokenHashes: {
     type: [{ type: String, match: /^[a-f0-9]{64}$/ }],

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import { Link } from 'react-router-dom';
 import {api,logout} from '../auth/client.js';
-import { Brand,LanguageControl } from '../auth/AuthPages.jsx';
+import { Brand,LanguageControl,RequireRole } from '../auth/AuthPages.jsx';
 import {useCommercial,usePublicSettings,waLink} from './public.jsx';
 export default function MerchantWorkspace(){
  const {c,locale}=useCommercial(),settings=usePublicSettings(),[merchant,setMerchant]=useState(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[currentPassword,setCurrent]=useState(''),[newPassword,setNew]=useState('');
@@ -11,3 +11,5 @@ export default function MerchantWorkspace(){
  async function consent(){if(busy)return;setBusy(true);setNote('');try{const {data}=await api.patch('/loyalty/me/consent',{reminderConsent:!merchant.reminderConsent});setMerchant(data.merchant);setNote(c.saved);}catch{setNote(c.failed);}finally{setBusy(false);}}
  return <div className="lo-landing"><header className="lo-header"><div className="lo-shell lo-header-inner"><Brand/><div className="lo-actions"><LanguageControl/><button className="lo-btn lo-secondary" onClick={()=>logout().catch(()=>setNote(c.failed))}>{c.logout}</button></div></div></header><main className="lo-shell commercial-workspace"><h1>{c.account}</h1>{note&&<p role="status">{note}</p>}{merchant?<><section className="commercial-panel"><h2>{merchant.businessName}</h2><p>{merchant.name} · <span dir="ltr">+{merchant.phone}</span></p><h3>{c.manage}: {c[merchant.term]} · {c[merchant.status]}</h3><p>{c.ends}: {new Date(merchant.periodEnd).toLocaleString(locale)}</p><p>{Math.max(0,Math.ceil((new Date(merchant.periodEnd)-Date.now())/86400000))} {c.days}</p>{merchant.status==='expired'?<p role="alert">{c.expiredNote}</p>:<p>{c.notReady}</p>}{href&&<a className="lo-btn lo-primary" href={href} target="_blank" rel="noreferrer">{c.renew}</a>}</section><section className="commercial-panel"><h2>{c.changePassword}</h2>{merchant.mustChangePassword&&<p>{c.passwordHint}</p>}<form onSubmit={change}><label>{c.current}<input type="password" autoComplete="current-password" required value={currentPassword} onChange={e=>setCurrent(e.target.value)}/></label><label>{c.newPassword}<input type="password" autoComplete="new-password" required minLength={15} maxLength={128} value={newPassword} onChange={e=>setNew(e.target.value)}/></label><button disabled={busy} className="button button--primary" type="submit">{c.save}</button></form></section><section className="commercial-panel"><button disabled={busy} className="button button--secondary" onClick={consent}>{merchant.reminderConsent?c.optOut:c.optIn}</button></section></>:<p>{c.loading}</p>}<Link to="/">{c.back}</Link></main></div>;
 }
+
+export function ProtectedMerchantWorkspace(){return <RequireRole role="owner"><MerchantWorkspace/></RequireRole>;}

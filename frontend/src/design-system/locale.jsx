@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { languages, messages } from './messages.js';
 
 const LocaleContext = createContext(null);
-const key = 'qr-menu.locale';
+const key = 'vefa-loyalty.locale';
 
 function initialLocale() {
   try {

@@ -31,7 +31,7 @@ export function membershipStatus(profile, now = Date.now()) {
   return Number(new Date(profile.periodEnd)) > Number(now) ? profile.term === 'trial' ? 'trial' : 'active' : 'expired';
 }
 export function defaultSettings(phone = '') {
-  return { contactPhone: phone, plans: Object.keys(TERMS).map(term => ({ term, priceMinor: null, currency: 'USD', offer: null })) };
+  return { contactPhone: phone, supportEmail:'',revision:0, plans: Object.keys(TERMS).map(term => ({ term, priceMinor: null, currency: 'USD', offer: null })) };
 }
 function dateValue(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) || !Number.isFinite(Date.parse(value))) throw invalid('Invalid date');
@@ -55,10 +55,12 @@ export function settingsInput(body) {
     return {term:item.term, currency:item.currency, priceMinor, offer};
   });
   if (new Set(plans.map(p=>p.term)).size !== 3) throw invalid('Duplicate subscription term');
-  return { contactPhone: phoneNumber(body.contactPhone), plans };
+  const supportEmail=body.supportEmail??'';
+  if(typeof supportEmail!=='string'||supportEmail.length>254||(supportEmail.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim()))) throw invalid('Invalid support email');
+  return { contactPhone: phoneNumber(body.contactPhone), supportEmail:supportEmail.trim().toLowerCase(), plans };
 }
 export function publicSettings(settings, now = Date.now()) {
-  return { contactPhone:settings.contactPhone, plans:settings.plans.map(p => ({
+  return { contactPhone:settings.contactPhone, supportEmail:settings.supportEmail??'', plans:settings.plans.map(p => ({
     term:p.term, currency:p.currency, priceMinor:p.priceMinor,
     offer:p.offer && +new Date(p.offer.start)<=now && now<+new Date(p.offer.end) ? {priceMinor:p.offer.priceMinor,end:p.offer.end} : null
   })) };

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 
 const MotionContext = createContext(null);
-const storageKey = 'qr-menu.reduce-motion';
+const storageKey = 'vefa-loyalty.reduce-motion';
 
 export const timing = { feedback: 0.16, transition: 0.32, entrance: 0.56 };
 export const curves = { standard: [0.22, 1, 0.36, 1], exit: [0.4, 0, 1, 1] };

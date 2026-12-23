@@ -4,8 +4,8 @@ import jwt from 'jsonwebtoken';
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_REFRESH_ROTATIONS = 1000;
-const ISSUER = 'qr-menu-saas';
-const AUDIENCE = 'qr-menu-api';
+const ISSUER = 'vefa-loyalty';
+const AUDIENCE = 'vefa-loyalty-api';
 const ID = /^[a-f0-9]{24}$/;
 
 export function newSessionId() {

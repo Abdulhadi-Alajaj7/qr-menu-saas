@@ -17,7 +17,7 @@ export const api = axios.create(options);
 
 const current = () => store.getState().auth;
 const dispatch = (action) => store.dispatch(action);
-const lockName = 'qr-menu-auth-cookie-v1';
+const lockName = 'vefa-loyalty-auth-cookie-v1';
 let queue = Promise.resolve();
 let refreshPending = null;
 
@@ -33,7 +33,7 @@ function cookieOperation(task) {
 
 let channel = null;
 if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
-  channel = new window.BroadcastChannel('qr-menu-session-v1');
+  channel = new window.BroadcastChannel('vefa-loyalty-session-v1');
   channel.onmessage = ({ data }) => {
     if (data?.type !== 'session-changed') return;
     // Never share bearer tokens, identities, or cookie values across tabs.

@@ -1,5 +1,5 @@
 {
-  "name": "qr-menu-frontend",
+  "name": "vefa-loyalty-frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "dev": "vite --host localhost --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "playwright test",
-    "test:ui": "playwright test --ui",
+    "test": "playwright test -c playwright.loyalty.config.js",
+    "test:ui": "playwright test -c playwright.loyalty.config.js --ui",
     "test:install": "playwright install chromium"
   },
   "dependencies": {

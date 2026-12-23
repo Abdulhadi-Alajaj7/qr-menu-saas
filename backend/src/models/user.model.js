@@ -11,7 +11,7 @@ const userSchema = new mongoose.Schema({
     maxlength: 254,
     match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   },
-  // Only admin-provisioned loyalty merchants have these fields. Legacy owners remain unchanged.
+  // Merchant credentials are provisioned only by a Super Admin.
   phone: { type: String, match: /^[1-9]\d{7,14}$/ },
   loyalty: {
     type: new mongoose.Schema({
@@ -25,10 +25,12 @@ const userSchema = new mongoose.Schema({
       periodEnd: { type: Date, required: true },
       updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       mustChangePassword: { type: Boolean, default: true },
-      notices: { type: mongoose.Schema.Types.Mixed, default: {} }
+      notices: { type: mongoose.Schema.Types.Mixed, default: {} },
+      revision: { type: Number, default: 0, min: 0 }
     }, { _id: false }),
     default: undefined
   },
+  authEpoch: {type:Number,default:0,min:0},
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ['owner', 'super_admin'], default: 'owner', required: true },
   status: { type: String, enum: STATUS, default: 'active', required: true }
@@ -45,6 +47,7 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } });
 userSchema.index({ 'loyalty.periodEnd': 1 });
+userSchema.index({ role:1,status:1,'loyalty.periodEnd':1 });
 userSchema.index({ role: 1, createdAt: -1, _id: -1 });
 
 export const User = mongoose.model('User', userSchema);

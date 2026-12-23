@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { bearerToken, requireAuth } from '../middleware/auth.js';
 import { loginInput, requireJson, requireCookieActionHeader } from '../middleware/auth-validation.js';
 
-export const REFRESH_COOKIE = 'qr_refresh';
+export const REFRESH_COOKIE = 'vefa_refresh';
 
 function authLimiter(limit) {
   return rateLimit({

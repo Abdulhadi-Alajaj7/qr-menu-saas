@@ -1,12 +1,11 @@
 import { ApiError, unauthorized } from '../utils/api-error.js';
-import { hashPassword, verifyPassword } from '../utils/password.js';
+import { verifyPassword } from '../utils/password.js';
 import {
   ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_MS, newSessionId, newRefreshToken,
   parseRefreshToken, signAccessToken, verifyAccessToken
 } from '../utils/auth-tokens.js';
 import { createMongoAuthStore } from './auth.store.js';
 
-const conflict = () => new ApiError(409, 'EMAIL_IN_USE', 'Email already registered');
 const invalidCredentials = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
 
 function publicUser(user) {
@@ -37,30 +36,16 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
     const refreshToken = newRefreshToken(id);
     const expiresAt = new Date(time + REFRESH_TOKEN_MS);
     await store.createSession({
-      id, userId: String(user._id), tokenHash: parseRefreshToken(refreshToken).hash, expiresAt
+      id, userId: String(user._id), authEpoch:user.authEpoch??0, tokenHash: parseRefreshToken(refreshToken).hash, expiresAt
     });
     return response(user, id, refreshToken, expiresAt, time);
   }
 
   return {
-    async register({ name, email, password }) {
-      if (await store.findUserByEmail(email)) throw conflict();
-      const passwordHash = await hashPassword(password);
-      let user;
-      try {
-        // Public registration can never select a privileged role.
-        user = await store.createUser({ name, email, passwordHash, role: 'owner', status: 'active' });
-      } catch (error) {
-        if (error?.code === 11000) throw conflict();
-        throw error;
-      }
-      return issueSession(user);
-    },
-
     async login({ email, password }) {
       const user = await (email.includes("@") ? store.findUserByEmail(email) : store.findUserByPhone?.(email));
       const valid = await verifyPassword(password, user?.passwordHash);
-      if (!user || !valid || user.status !== 'active' || (user.loyalty && email.includes('@'))) throw invalidCredentials();
+      if (!user || !valid || user.status !== 'active' || (user.role==='owner' && (!user.loyalty || email.includes('@')))) throw invalidCredentials();
       return issueSession(user);
     },
 
@@ -81,7 +66,7 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
         throw unauthorized();
       }
       const user = await store.findUserById(String(session.userId));
-      if (!user || user.status !== 'active') {
+      if (!user || user.status !== 'active' || (user.role==='owner' && !user.loyalty) || (session.authEpoch??0)!==(user.authEpoch??0)) {
         await store.revokeById({ id: parsed.id, userId: String(session.userId), now });
         throw unauthorized();
       }
@@ -96,7 +81,7 @@ export function createAuthService({ secret, store = createMongoAuthStore(), cloc
         store.findActiveSession({ id: claims.sessionId, userId: claims.userId, now: new Date(time) }),
         store.findUserById(claims.userId)
       ]);
-      if (!session || !user || user.status !== 'active') throw unauthorized();
+      if (!session || !user || user.status !== 'active' || (user.role==='owner' && !user.loyalty) || (session.authEpoch??0)!==(user.authEpoch??0)) throw unauthorized();
       return { user: publicUser(user), sessionId: claims.sessionId };
     },
 

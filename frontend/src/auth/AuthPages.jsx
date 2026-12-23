@@ -47,7 +47,7 @@ function AuthVisual() {
   const { reduced }=useAnimation();
   const icons=[Zap,Languages,Smartphone];
   return <aside className="auth-visual">
-    <m.img src="/images/menu-hero.webp" width="1200" height="900" alt="" fetchPriority="high"
+    <m.img src="/images/loyalty-hero.webp" width="1200" height="900" alt="" fetchPriority="high"
       initial={reduced?false:{scale:1.13,opacity:0.4}} animate={{scale:1,opacity:1}}
       transition={{duration:reduced?0:1.25,ease:curves.standard}}/>
     <div className="auth-visual-shade" aria-hidden/>

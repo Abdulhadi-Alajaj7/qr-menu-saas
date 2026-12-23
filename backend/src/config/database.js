@@ -25,7 +25,7 @@ export async function connectDatabase(config) {
       autoIndex: true,
       autoCreate: true
     });
-    // Quota, media and administration operations require transactions.
+    // Commercial administration and credential changes require transactions.
     // Do not report startup success on a standalone MongoDB server.
     if (!supportsTransactions(await mongoose.connection.db.command({ hello: 1 }))) {
       throw new Error('Transaction-capable topology required');

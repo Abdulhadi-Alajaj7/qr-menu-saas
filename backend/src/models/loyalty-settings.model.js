@@ -5,6 +5,8 @@ const schema = new mongoose.Schema({
   _id: {type:String,default:'commercial'},
   contactPhone: {type:String,required:true},
   plans: {type:[plan],required:true},
+  supportEmail: {type:String,default:'',maxlength:254},
+  revision: {type:Number,default:0,min:0},
   updatedBy: {type:mongoose.Schema.Types.ObjectId,ref:'User'}
 }, {timestamps:true});
 export const LoyaltySettings = mongoose.model('LoyaltySettings', schema);

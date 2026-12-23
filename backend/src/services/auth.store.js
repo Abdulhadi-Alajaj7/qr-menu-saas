@@ -11,6 +11,7 @@ export function createMongoAuthStore() {
     createSession: session => RefreshSession.create({
       _id: session.id,
       userId: session.userId,
+      authEpoch: session.authEpoch??0,
       tokenHash: session.tokenHash,
       expiresAt: session.expiresAt
     }),
@@ -52,6 +53,6 @@ export function createMongoAuthStore() {
       userId,
       revokedAt: null,
       expiresAt: { $gt: now }
-    }).select('_id').lean()
+    }).select('_id authEpoch').lean()
   };
 }
