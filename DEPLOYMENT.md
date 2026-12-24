@@ -12,7 +12,7 @@ provider, paid cloud resources, or production data changes are required.
 1. Create a Render Web Service using **feature/loyalty-platform**, keeping the
    repository root as the root directory. Choose **Free** for a preview only.
 2. Runtime Node (24 LTS), build command:
-   `npm ci --prefix backend && npm ci --prefix frontend && npm run build --prefix frontend`.
+   `npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm run build --prefix frontend`.
 3. Start command: `npm start --prefix backend`.
 4. Set secret variables on the provider, not in Git:
    - `NODE_ENV=production`, `SERVE_FRONTEND=true`.
