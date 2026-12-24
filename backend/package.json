@@ -9,7 +9,8 @@
     "test": "node --test",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",
     "test:loyalty": "node --test",
-    "push:keys": "web-push generate-vapid-keys --json"
+    "push:keys": "web-push generate-vapid-keys --json",
+    "backup": "node --env-file-if-exists=.env scripts/backup.js"
   },
   "engines": {
     "node": ">=22.13.0"

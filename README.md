@@ -20,7 +20,7 @@ Node 24 recommended. MongoDB must support transactions (replica set/Atlas).
 ## Loyalty system — Phase 3
 1. As Super Admin, create a merchant and share their verified phone and one-time password privately. In `/login`, the merchant signs in with their phone and must change the temporary password.
 2. Merchant `/dashboard` → **Loyalty card**: set name, reward, 2–30 stamps, color, optional logo and save. One program per merchant; the stable shop QR can be downloaded or printed. **Existing cards retain their original reward and target even after changes**. Pausing a program prevents new cards and checkout operations.
-3. The shop QR opens `/card/:slug` on the customer’s phone. The customer explicitly creates a card, with no account or app. Scanning the same shop QR in the same browser restores the card via a cryptographically random private secret stored on that device. The database stores the secret hash, not the raw secret. The public QR and eight-digit manual code are separate from the private access secret. No cross-device or cleared-storage recovery is implemented yet.
+3. The shop QR opens `/card/:slug` on the customer’s phone. The customer explicitly creates a card, with no account or app. Scanning the same shop QR in the same browser restores the card via a cryptographically random private secret stored on that device. The database stores the secret hash, not the raw secret. The public QR and eight-digit manual code are separate from the private access secret. Customers can explicitly create a private recovery code and transfer the same card to another browser/device. The 8-digit cashier code is never accepted as recovery proof.
 4. Merchant **Cashiers** → create a staff account with name and a unique login email. Share the generated password privately; the cashier signs in via `/login` and changes it first. Cashiers use `/cashier`; the owner can also use `/dashboard/cashier`. Disable/reset immediately invalidates previous staff sessions.
 5. Cashier opens the camera (ZXing QR decoder; HTTPS or localhost and browser permission required), or enters the eight-digit code including leading zeros. Confirm one stamp for a visit. Once the target is reached, redeem the reward; the card resets to zero and the next cycle begins. Every operation is written transactionally with the employee, card, revision and time. Duplicate requests replay a receipt instead of applying the operation again, and stale revisions are rejected.
 6. Owner overview, customers and activity show actual database counts and event history. Subscription expiry or suspension blocks new loyalty transactions server-side; existing customer cards remain readable with retained progress. Owners only see their own tenant and cashiers cannot access owner/admin endpoints.
@@ -33,7 +33,7 @@ New MongoDB collections: `loyalty_programs`, `loyalty_cards`, `loyalty_events`; 
 `cd backend && npm test` and `cd frontend && npm test` (run `npx playwright install chromium` once). Frontend tests mock API responses. Backend pure/HTTP and real MongoDB integration tests validate the existing commercial system and complete loyalty flow, tenant isolation, duplicate/stale operations, reward state, password/session changes and expiry. Real DB tests run in GitHub Actions with an isolated local replica set. Only enable `LOYALTY_MONGO_INTEGRATION=true` with the documented localhost URI, never against a production or Atlas database. Each test creates and removes only a randomly named test database.
 
 ## Remaining product scope
-Live WhatsApp Business onboarding, cross-device customer recovery, deeper customer analytics, backups and production deployment/operational security testing. This phase implements the core browser-based stamp/reward product, not a finished production release. Review physical device camera behavior, HTTPS, and your own Atlas access before launch.
+Live WhatsApp Business onboarding, physical-device pilot, verified backup restoration, production deployment and operational security testing. This phase implements the core browser-based stamp/reward product, not a finished production release. Review physical device camera behavior, HTTPS, and your own Atlas access before launch.
 
 ## Phase 4 — merchant marketing and digital wallets
 
@@ -241,3 +241,28 @@ and interrupted sends are reported as uncertain; they are not automatically retr
 to avoid duplicate messages. On pause, no fresh sends are started; an already in-flight
 provider request cannot be recalled. No automated retry or inbound conversation bot
 is enabled. Manual fallback is not an automated send or proof of delivery.
+
+### Phase 7 — customer recovery, merchant analytics and launch preparation
+
+- On the customer card, create a **private recovery code** before replacing a
+  phone. Save it safely (128 random bits, presented as 32 hex characters). Reopen
+  the same shop QR on the new browser, select Restore existing card, and enter the
+  code. No SMS, phone lookup or extra account is required. The database stores
+  domain-separated hashes, not raw recovery codes. On success the old browser
+  credential, recovery code and cashier QR/manual code are replaced atomically;
+  previous points, reward terms, history and card ID are preserved. An interrupted
+  transfer can safely replay the exact new credentials; the browser retains the
+  pending transfer until it is confirmed. Keep the new recovery code safe.
+  Installed Apple/Google Wallet passes remain linked separately; recovery is not
+  a complete lost-device revocation mechanism. Without the previous browser or a
+  private saved code, the card cannot be securely recovered.
+- Merchant **Analytics** (`/dashboard/analytics`): 7/30/90 local calendar days
+  (today is partial), actual recorded visits, redemptions, new cards, visiting
+  cards and repeat rate. Repeat means at least two recorded visits in the selected
+  period, not an estimate of unique humans. Daily data and raw numeric CSV are
+  available; no revenue data is fabricated. The query is owner scoped and bounded.
+- The application can serve its built frontend and API on a single HTTPS origin
+  (`SERVE_FRONTEND=true`), without requiring a separate frontend hosting provider.
+  See [DEPLOYMENT.md](DEPLOYMENT.md) for build/start, physical-device checklist,
+  safe manual backup and operational constraints. This does not deploy anything
+  or perform a backup against a live database.

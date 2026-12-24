@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import QRCode from 'qrcode';
+import {recoveryCopy} from '../src/program/recoveryCopy.js';
 import {programCopy} from '../src/program/copy.js';
 const c=programCopy.en,slug='A123456789012345678901',id='1234567890abcdef12345678';
 const merchant={id,name:'Owner',businessName:'Test Cafe',phone:'905551234567',term:'trial',status:'trial',accountStatus:'active',mustChangePassword:false,periodEnd:'2027-01-01T00:00:00Z'};
@@ -7,8 +8,8 @@ const user={id,name:'Owner',email:'owner@example.invalid',role:'owner',status:'a
 const employee={id:'1234567890abcdef12345679',name:'Cashier',email:'cashier@example.com',role:'cashier',status:'active'};
 const baseProgram={name:'Test Cafe',reward:'Free coffee',target:2,color:'#173b30',logo:'',enabled:true,revision:1,slug};
 const baseCard={id:'1234567890abcdef12345670',code:'00123456',qr:'vefa:card:B123456789012345678901',reward:'Free coffee',target:2,stamps:0,visits:0,redeemed:0,revision:0,ready:false};
-async function fixture(page,role='owner',{loseResponse=false}={}){
- let p={...baseProgram},card={...baseCard},staff=[],secret,actions=[],committed=new Map();
+async function fixture(page,role='owner',{loseResponse=false,loseRestoreResponse=false}={}){
+ let p={...baseProgram},card={...baseCard},staff=[],secret,recoveryKey,actions=[],committed=new Map();
  await page.addInitScript(()=>localStorage.setItem('vefa-loyalty.locale','en'));
  await page.route('**/api/v1/auth/refresh',r=>r.fulfill(role==='public'?{status:401,json:{error:{code:'UNAUTHORIZED'}}}:{json:{user:role==='cashier'?employee:user,accessToken:'fixture',expiresIn:900}}));
  await page.route('**/api/v1/loyalty/me',r=>r.fulfill({json:{merchant}}));
@@ -16,6 +17,10 @@ async function fixture(page,role='owner',{loseResponse=false}={}){
  await page.route('**/api/v1/marketing/public/**',r=>r.fulfill({json:{configured:false,subscribed:false,googleWalletConfigured:false}}));
  await page.route('**/api/v1/program/**',async r=>{
   const req=r.request(),path=new URL(req.url()).pathname.replace('/api/v1/program',''),method=req.method(),body=method==='GET'?null:req.postDataJSON();
+  if(path==='/owner/analytics'){
+   const days=Number(new URL(req.url()).searchParams.get('days')),daily=Array.from({length:days},(_,i)=>({date:new Date(Date.UTC(2026,11,24-days+1+i)).toISOString().slice(0,10),visits:i===days-1?4:0,visitors:i===days-1?3:0,redemptions:i===days-1?1:0,newCards:i===days-1?2:0}));
+   return r.fulfill({json:{from:daily[0].date,to:daily.at(-1).date,timezone:'UTC',daily,totals:{visits:4,visitors:3,redemptions:1,newCards:2,returning:1,returnRate:33.3}}});
+  }
   if(path==='/owner/overview')return r.fulfill({json:{program:p,stats:{customers:1,visits:card.visits,redeemed:card.redeemed,returning:0,ready:card.ready?1:0},recent:[]}});
   if(path==='/owner/program'){p={...body,slug,revision:p.revision+1};return r.fulfill({json:{program:p}});}
   if(path==='/owner/staff'){if(method==='POST'){const u={id:employee.id,name:body.name,email:body.email,status:'active',revision:0,mustChangePassword:true};staff.push(u);return r.fulfill({status:201,json:{staff:u,temporaryPassword:'fixture-secret-password'}});}return r.fulfill({json:{staff}});}
@@ -23,6 +28,14 @@ async function fixture(page,role='owner',{loseResponse=false}={}){
   if(path==='/cashier/lookup'){if(body.value===card.code||body.value===card.qr)return r.fulfill({json:{card}});return r.fulfill({status:404,json:{error:{code:'CARD_NOT_FOUND'}}});}
   if(path.endsWith('/operate')){actions.push(body);if(committed.has(body.requestId))return r.fulfill({json:{card,event:{kind:body.kind},replayed:true}});if(body.revision!==card.revision)return r.fulfill({status:409,json:{error:{code:'STALE_CARD'}}});card={...card,stamps:body.kind==='stamp'?card.stamps+1:0,visits:card.visits+(body.kind==='stamp'?1:0),redeemed:card.redeemed+(body.kind==='redeem'?1:0),revision:card.revision+1};card.ready=card.stamps===card.target;committed.set(body.requestId,true);if(loseResponse){loseResponse=false;return r.abort('failed');}return r.fulfill({json:{card,event:{kind:body.kind},replayed:false}});}
   if(path==='/public/'+slug)return r.fulfill({json:{program:p,available:true}});
+  if(path==='/public/'+slug+'/recovery/key'){if(body.secret!==secret)return r.fulfill({status:404,json:{error:{code:'CARD_NOT_FOUND'}}});recoveryKey=body.recoveryKey;card={...card,recoveryConfigured:true,stamps:1,visits:1};return r.fulfill({json:{card,program:p,available:true}});}
+  if(path==='/public/'+slug+'/recovery/restore'){
+   if(body.secret===secret&&body.nextRecoveryKey===recoveryKey)return r.fulfill({json:{card,program:p,available:true}});
+   if(body.recoveryKey!==recoveryKey)return r.fulfill({status:404,json:{error:{code:'CARD_NOT_FOUND'}}});
+   secret=body.secret;recoveryKey=body.nextRecoveryKey;card={...card,code:'00987654',recoveryConfigured:true,revision:card.revision+1};
+   if(loseRestoreResponse){loseRestoreResponse=false;return r.abort('failed');}
+   return r.fulfill({json:{card,program:p,available:true}});
+  }
   if(path==='/public/'+slug+'/card'){if(body.create&&!secret)secret=body.secret;if(body.secret===secret)return r.fulfill({json:{card,program:p,available:true}});return r.fulfill({status:404,json:{error:{code:'CARD_NOT_FOUND'}}});}
   return r.fulfill({status:404,json:{error:{code:'NOT_FOUND'}}});
  });
@@ -177,4 +190,28 @@ test('merchant Wallet tab displays actual preparation and registration counts wi
  await expect(page.getByText(m.locationSet,{exact:true})).toBeVisible();
  await page.getByRole('button',{name:m.rules,exact:true}).click();await expect(page.getByLabel(m.nearbyText,{exact:false})).toHaveValue('Your coffee is nearby');
  await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');await page.getByRole('button',{name:marketingCopy.ar.wallet,exact:true}).click();await expect(page.getByRole('heading',{name:marketingCopy.ar.walletPanel})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
+
+test('private card recovery survives new browser storage and lost response without duplicating cards',async({page})=>{
+ const mock=await fixture(page,'public',{loseRestoreResponse:true}),rc=recoveryCopy.en;
+ await page.goto('/card/'+slug);
+ await page.getByRole('button',{name:c.join,exact:true}).click();
+ await page.getByRole('button',{name:rc.create}).click();
+ const originalSecret=mock.secret,code=await page.locator('.vp-recovery-key code').textContent();
+ expect(code.replaceAll('-','')).toMatch(/^[a-f0-9]{32}$/);
+ await page.getByRole('button',{name:rc.done}).click();
+ await page.evaluate(slug=>localStorage.removeItem('vefa-card-v1.'+slug),slug);await page.reload();
+ await page.getByRole('button',{name:rc.restore,exact:true}).click();await page.getByLabel(rc.label).fill(code);
+ await page.getByRole('button',{name:rc.submit}).click();await expect(page.getByRole('button',{name:rc.resume})).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:rc.resume}).click();
+ await expect(page.getByText('0098 7654',{exact:true})).toBeVisible();
+ await expect(page.getByText(rc.restored,{exact:true})).toBeVisible();
+ expect(mock.secret).not.toBe(originalSecret);expect(await page.locator('.vp-recovery-key code').textContent()).not.toBe(code);
+ expect(await page.evaluate(slug=>localStorage.getItem('vefa-restore-v1.'+slug),slug)).toBeNull();
+});
+test('owner analytics filters exact days, shows repeat visits and CSV, fits mobile RTL',async({page})=>{
+ await fixture(page);await page.goto('/dashboard/analytics');await expect(page.getByRole('heading',{name:'Analytics'})).toBeVisible();await expect(page.getByRole('heading',{name:'Daily activity'})).toBeVisible();
+ await page.getByRole('button',{name:'7 day',exact:true}).click();await page.getByRole('button',{name:'Daily breakdown'}).click();await expect(page.locator('tbody tr')).toHaveCount(7);
+ await expect(page.getByText('33.3%',{exact:true})).toBeVisible();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download CSV'}).click();expect((await promise).suggestedFilename()).toMatch(/^vefa-analytics-.*\.csv$/);
+ await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');await expect(page.locator('html')).toHaveAttribute('dir','rtl');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });

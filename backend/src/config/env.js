@@ -31,5 +31,6 @@ export function getConfig(env = process.env) {
   const proxyValue = env.TRUST_PROXY_HOPS ?? '0';
   if (!/^[0-3]$/.test(proxyValue)) throw new Error('Invalid TRUST_PROXY_HOPS (0-3)');
   const trustProxyHops = Number(proxyValue);
-  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, trustProxyHops };
+  if(![undefined,'true','false'].includes(env.SERVE_FRONTEND))throw new Error('SERVE_FRONTEND must be true or false');
+  return { port, mongoUri, mongoDbName, nodeEnv, jwtAccessSecret, trustProxyHops, serveFrontend:env.SERVE_FRONTEND==='true' };
 }

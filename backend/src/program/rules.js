@@ -11,6 +11,8 @@ export const digest=value=>createHash('sha256').update(value).digest('hex');
 export const isId=v=>typeof v==='string'&&/^[a-f0-9]{24}$/i.test(v);
 export const isSlug=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{22}$/.test(v);
 export const isSecret=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+export const isRecoveryKey=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
+export const recoveryDigest=v=>digest('vefa-card-recovery-v1:'+v);
 export const isRequest=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 export function revision(v){if(!Number.isSafeInteger(v)||v<0)throw invalid('Invalid revision');return v;}
 export function fields(body,allowed){if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!allowed.includes(k)))throw invalid('Invalid fields');return body;}
@@ -52,4 +54,4 @@ export function applyOperation(card,kind,now=new Date()){
  return {stamps:0,redeemed:card.redeemed+1,revision:card.revision+1};
 }
 export function programDto(p){return p?{name:p.name,reward:p.reward,target:p.target,color:p.color,logo:p.logo,slug:p.slug,enabled:p.enabled,revision:p.revision}:null;}
-export function cardDto(c,{customer=false}={}){return {id:String(c._id),code:c.code,...(customer?{qr:'vefa:card:'+c.scanToken}:{}),target:c.target,reward:c.reward,stamps:c.stamps,visits:c.visits,redeemed:c.redeemed,revision:c.revision,ready:c.stamps===c.target,createdAt:c.createdAt,lastVisit:c.lastVisit};}
+export function cardDto(c,{customer=false}={}){return {id:String(c._id),code:c.code,...(customer?{qr:'vefa:card:'+c.scanToken,recoveryConfigured:Boolean(c.recoveryConfigured)}:{}),target:c.target,reward:c.reward,stamps:c.stamps,visits:c.visits,redeemed:c.redeemed,revision:c.revision,ready:c.stamps===c.target,createdAt:c.createdAt,lastVisit:c.lastVisit};}

@@ -10,13 +10,16 @@ const programSchema=new Schema({
 programSchema.index({ownerId:1},{unique:true});programSchema.index({slug:1},{unique:true});
 const cardSchema=new Schema({
  ownerId:ref('User'),programId:ref('LoyaltyProgram'),
- secretHash:{type:String,required:true,select:false,immutable:true},scanToken:{type:String,required:true,immutable:true},
- code:{type:String,required:true,immutable:true,match:/^[0-9]{8}$/},
+ secretHash:{type:String,required:true,select:false},scanToken:{type:String,required:true},
+ recoveryHash:{type:String,select:false},recoveryConfigured:{type:Boolean,default:false},
+ code:{type:String,required:true,match:/^[0-9]{8}$/},
  reward:{type:String,required:true,immutable:true},target:{type:Number,required:true,min:2,max:30,immutable:true},
  stamps:{type:Number,default:0,min:0,max:30},visits:{type:Number,default:0,min:0},redeemed:{type:Number,default:0,min:0},
  revision:{type:Number,default:0,min:0},lastVisit:{type:Date,default:null}
 },{timestamps:true,collection:'loyalty_cards'});
 cardSchema.index({programId:1,secretHash:1},{unique:true});
+cardSchema.index({programId:1,recoveryHash:1},{unique:true,partialFilterExpression:{recoveryHash:{$type:'string'}}});
+cardSchema.index({ownerId:1,createdAt:1});
 cardSchema.index({ownerId:1,code:1},{unique:true});cardSchema.index({ownerId:1,scanToken:1},{unique:true});
 cardSchema.index({ownerId:1,lastVisit:-1,_id:-1});
 const eventSchema=new Schema({

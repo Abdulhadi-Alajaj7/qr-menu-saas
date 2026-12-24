@@ -15,6 +15,9 @@ export function createProgramRoutes({authService,programService=createProgramSer
  });
  r.get('/public/:slug',async(req,res)=>res.json(await s.publicProgram(req.params.slug)));
  r.post('/public/:slug/card',requireJson,limit(180),async(req,res)=>res.json(await s.publicCard(req.params.slug,req.body)));
+ r.post('/public/:slug/recovery/key',requireJson,limit(10),async(req,res)=>res.json(await s.setRecoveryKey(req.params.slug,req.body)));
+ r.post('/public/:slug/recovery/restore',requireJson,limit(10),async(req,res)=>res.json(await s.restoreCard(req.params.slug,req.body)));
+ r.get('/owner/analytics',...owner,limit(30),async(req,res)=>res.json(await s.analytics(req.auth,req.query)));
  r.get('/owner/overview',...owner,async(req,res)=>res.json(await s.overview(req.auth)));
  r.put('/owner/program',...owner,requireJson,async(req,res)=>res.json(await s.saveProgram(req.auth,req.body)));
  r.get('/owner/cards',...owner,async(req,res)=>res.json(await s.records(req.auth,req.query,'cards')));

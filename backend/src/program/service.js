@@ -1,10 +1,11 @@
 import mongoose from 'mongoose';
+import {analyticsInput,merchantAnalytics} from './analytics.js';
 import {randomBytes} from 'node:crypto';
-import {User,RefreshSession,LoyaltyProgram,LoyaltyCard,LoyaltyEvent,WalletBinding} from '../models/index.js';
+import {User,RefreshSession,LoyaltyProgram,LoyaltyCard,LoyaltyEvent,WalletBinding,PushSubscriber,WalletDownload} from '../models/index.js';
 import {hashPassword,verifyPassword} from '../utils/password.js';
 import {ApiError,unauthorized} from '../utils/api-error.js';
 import {invalid,text,membershipStatus} from '../loyalty/rules.js';
-import {fields,isId,isSecret,isSlug,programInput,operationInput,lookupValue,applyOperation,revision,programDto,cardDto,token,code,digest,conflict,notFound,unavailable,passwordRequired} from './rules.js';
+import {fields,isId,isSecret,isRecoveryKey,recoveryDigest,isSlug,programInput,operationInput,lookupValue,applyOperation,revision,programDto,cardDto,token,code,digest,conflict,notFound,unavailable,passwordRequired} from './rules.js';
 
 const transaction=fn=>mongoose.connection.transaction(fn);
 const q=(query,session)=>session?query.session(session):query;
@@ -100,6 +101,46 @@ export function createProgramService(){
      return {program:programDto(p),available:true,card:cardDto(card,{customer:true})};
     });
    }catch(e){if(!duplicate(e)||i===4)throw e;}
+  },
+  async setRecoveryKey(slug,body){
+   fields(body,['secret','recoveryKey']);
+   if(!isSecret(body.secret)||!isRecoveryKey(body.recoveryKey))throw invalid('Invalid recovery request');
+   const {p,available}=await lookupProgram(slug);
+   try{
+    const card=await LoyaltyCard.findOneAndUpdate({ownerId:p.ownerId,programId:p._id,secretHash:digest(body.secret)},{$set:{recoveryHash:recoveryDigest(body.recoveryKey),recoveryConfigured:true}},{returnDocument:'after'}).lean();
+    if(!card)throw notFound();
+    return {program:programDto(p),available,card:cardDto(card,{customer:true})};
+   }catch(e){if(duplicate(e))throw invalid('Generate another recovery key');throw e;}
+  },
+  async restoreCard(slug,body){
+   fields(body,['recoveryKey','secret','nextRecoveryKey']);
+   if(!isSecret(body.secret)||!isRecoveryKey(body.recoveryKey)||!isRecoveryKey(body.nextRecoveryKey)||body.recoveryKey===body.nextRecoveryKey)throw invalid('Invalid recovery request');
+   const secretHash=digest(body.secret),recoveryHash=recoveryDigest(body.nextRecoveryKey),priorHash=recoveryDigest(body.recoveryKey);
+   for(let i=0;i<5;i++)try{
+    return await transaction(async session=>{
+     const {p,available}=await lookupProgram(slug,session),scope={programId:p._id,ownerId:p.ownerId};
+     // A lost HTTP response can be retried with the same new credentials.
+     const replay=await LoyaltyCard.findOne({...scope,secretHash,recoveryHash}).session(session).lean();
+     if(replay)return {program:programDto(p),available,card:cardDto(replay,{customer:true})};
+     const before=await LoyaltyCard.findOne({...scope,recoveryHash:priorHash}).session(session).lean();
+     if(!before)throw notFound();
+     let nextCode=code();while(nextCode===before.code)nextCode=code();
+     let nextToken=token();while(nextToken===before.scanToken)nextToken=token();
+     const card=await LoyaltyCard.findOneAndUpdate({...scope,_id:before._id,recoveryHash:priorHash},{$set:{secretHash,recoveryHash,recoveryConfigured:true,scanToken:nextToken,code:nextCode},$inc:{revision:1}},{session,returnDocument:'after',runValidators:true}).lean();
+     if(!card)throw notFound();
+     // Rotate static cashier codes, detach prior browser push endpoints and expire
+     // pending pass downloads; installed Wallet passes are separately managed.
+     await PushSubscriber.updateMany({ownerId:p.ownerId,cardId:card._id,active:true},{$set:{active:false}},{session});
+     await WalletDownload.deleteMany({ownerId:p.ownerId,cardId:card._id},{session});
+     await WalletBinding.updateMany({ownerId:p.ownerId,cardId:card._id},{$inc:{version:1},$set:{dirty:true,nextAttemptAt:new Date()}},{session});
+     return {program:programDto(p),available,card:cardDto(card,{customer:true})};
+    });
+   }catch(e){if(!duplicate(e)||i===4){if(duplicate(e))throw invalid('Generate new recovery credentials');throw e;}}
+  },
+  async analytics(auth,query){
+   const input=analyticsInput(query);
+   const {ownerId}=await gate(auth,null,{ownerOnly:true});
+   return merchantAnalytics(ownerId,input);
   },
   async cashierStatus(auth){
    const actor=await User.findOne({_id:auth.user.id,role:auth.user.role,status:'active',...epochFilter(auth)}).lean();

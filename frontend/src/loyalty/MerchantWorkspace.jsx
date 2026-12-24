@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import { Link, NavLink, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import {LayoutDashboard,Gift,Users,History,UserRoundCog,ScanLine,Settings,Menu,Bell,LockKeyhole} from 'lucide-react';
+import {LayoutDashboard,Gift,Users,History,ChartNoAxesCombined,UserRoundCog,ScanLine,Settings,Menu,Bell,LockKeyhole} from 'lucide-react';
 import {Overview,ProgramEditor,Records,Staff} from '../program/OwnerPages.jsx';
+import Analytics,{analyticsCopy} from '../program/Analytics.jsx';
 import {CashierScreen} from '../program/Cashier.jsx';
 import Marketing from '../marketing/Marketing.jsx';
 import {marketingCopy} from '../marketing/copy.js';
@@ -37,7 +38,7 @@ function Account({merchant,onChanged}){
  <section className="commercial-panel"><h2>{c.changePassword}</h2>{merchant.mustChangePassword&&<p>{c.passwordHint}</p>}<form className="vp-form" onSubmit={change} noValidate><label>{c.current}<input type="password" autoComplete="current-password" required value={currentPassword} onChange={e=>setCurrent(e.target.value)}/></label><label>{c.newPassword}<input type="password" autoComplete="new-password" required minLength={15} maxLength={128} value={newPassword} onChange={e=>setNew(e.target.value)}/></label><label>{m.confirmPassword}<input type="password" autoComplete="new-password" required minLength={15} maxLength={128} value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label><button disabled={busy||!currentPassword||!newPassword||!confirmation} className="vp-btn primary" type="submit">{busy?m.processing:c.save}</button></form></section>
  <section className="commercial-panel"><button disabled={busy} className="vp-btn secondary" onClick={consent}>{merchant.reminderConsent?c.optOut:c.optIn}</button></section><Link to="/">{c.back}</Link></div>;
 }
-const links=[['overview','',LayoutDashboard],['program','/program',Gift],['customers','/customers',Users],['activity','/activity',History],['marketing','/marketing',Bell],['staff','/staff',UserRoundCog],['cashier','/cashier',ScanLine],['account','/account',Settings]];
+const links=[['overview','',LayoutDashboard],['analytics','/analytics',ChartNoAxesCombined],['program','/program',Gift],['customers','/customers',Users],['activity','/activity',History],['marketing','/marketing',Bell],['staff','/staff',UserRoundCog],['cashier','/cashier',ScanLine],['account','/account',Settings]];
 function LockedContent({merchant,onChanged}){
  const path=useLocation().pathname;
  if(path!=='/dashboard/account')return <Navigate to="/dashboard/account" replace/>;
@@ -52,9 +53,9 @@ function MerchantWorkspace(){
   setOverride(updated);
   if(passwordChanged&&!updated.mustChangePassword&&updated.status!=='expired'&&updated.accountStatus!=='inactive'){setUnlocked(true);navigate('/dashboard',{replace:true});}
  }
- const navigation=visible.map(([key,path,Icon])=><NavLink key={key} end={!path} to={'/dashboard'+path} onClick={()=>setMenu(false)}><Icon size={20}/>{key==='marketing'?m.marketing:c[key]}</NavLink>);
+ const navigation=visible.map(([key,path,Icon])=><NavLink key={key} end={!path} to={'/dashboard'+path} onClick={()=>setMenu(false)}><Icon size={20}/>{key==='marketing'?m.marketing:key==='analytics'?analyticsCopy[locale].title:c[key]}</NavLink>);
  return <div className="vp-shell"><aside className="vp-sidebar"><Link to="/" className="vp-brand"><Gift size={24}/><b dir="ltr">Vefa<span>.</span></b></Link><p>{c.merchant}</p><nav>{navigation}</nav><button className="vp-btn outline-light vp-logout" onClick={()=>logout().catch(()=>setError(true))}>{c.logout}</button></aside><div className="vp-main"><header className="vp-top"><button className="vp-mobile-menu vp-btn secondary" aria-label={c.menu} onClick={()=>setMenu(v=>!v)}><Menu size={22}/></button><strong>{merchant?.businessName??c.merchant}</strong><div className="vp-actions"><LanguageControl/><button className="vp-btn secondary vp-mobile-menu" onClick={()=>logout().catch(()=>setError(true))}>{c.logout}</button></div></header>{menu&&<nav className="vp-mobile-nav">{navigation}</nav>}<main className="vp-content"><Notice error>{error?c.error:null}</Notice>{unlocked&&<Notice>{m.passwordChanged}</Notice>}
- {merchant?(locked?<LockedContent merchant={merchant} onChanged={changed}/>:<Routes><Route index element={<Overview merchant={merchant}/>}/><Route path="program" element={<ProgramEditor merchant={merchant}/>}/><Route path="customers" element={<Records key="cards" kind="cards"/>}/><Route path="activity" element={<Records key="events" kind="events"/>}/><Route path="marketing" element={<Marketing/>}/><Route path="staff" element={<Staff/>}/><Route path="cashier" element={<CashierScreen/>}/><Route path="account" element={<Account merchant={merchant} onChanged={changed}/>}/><Route path="*" element={<Navigate to="/dashboard" replace/>}/></Routes>):<Loading resource={r}>{()=>null}</Loading>}
+ {merchant?(locked?<LockedContent merchant={merchant} onChanged={changed}/>:<Routes><Route index element={<Overview merchant={merchant}/>}/><Route path="analytics" element={<Analytics/>}/><Route path="program" element={<ProgramEditor merchant={merchant}/>}/><Route path="customers" element={<Records key="cards" kind="cards"/>}/><Route path="activity" element={<Records key="events" kind="events"/>}/><Route path="marketing" element={<Marketing/>}/><Route path="staff" element={<Staff/>}/><Route path="cashier" element={<CashierScreen/>}/><Route path="account" element={<Account merchant={merchant} onChanged={changed}/>}/><Route path="*" element={<Navigate to="/dashboard" replace/>}/></Routes>):<Loading resource={r}>{()=>null}</Loading>}
  </main></div></div>;
 }
 export default MerchantWorkspace;

@@ -9,3 +9,7 @@
 service-account*.json
 wallet-secrets/
 node_modules/
+
+*.archive
+*.archive.gz
+backups/
