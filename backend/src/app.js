@@ -6,11 +6,12 @@ import { createAuthService } from './services/auth.service.js';
 import { createLoyaltyRoutes } from './loyalty/routes.js';
 import { createAdminService } from './loyalty/admin.service.js';
 import { createProgramRoutes } from './program/routes.js';
+import { createAppleRoutes } from './wallet/apple-routes.js';
 import { createWalletRoutes } from './wallet/routes.js';
 import { createMarketingRoutes } from './marketing/routes.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, adminService, programService, marketingConfig, marketingService, walletConfig, walletService } = {}) {
+export function createApp({ config, checkDatabase, authService, adminService, programService, marketingConfig, marketingService, walletConfig, walletService, appleWalletConfig, appleWalletService } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service=authService??createAuthService({secret:config.jwtAccessSecret});
   const admin=adminService??createAdminService();
@@ -24,6 +25,7 @@ export function createApp({ config, checkDatabase, authService, adminService, pr
   app.use('/api/v1/loyalty',createLoyaltyRoutes({authService:service,adminService:admin}));
   app.use('/api/v1/program',createProgramRoutes({authService:service,programService}));
   app.use('/api/v1/marketing',createMarketingRoutes({authService:service,config:marketingConfig,marketingService}));
+  app.use('/api/v1/wallet',createAppleRoutes({config:appleWalletConfig,service:appleWalletService}));
   app.use('/api/v1/wallet',createWalletRoutes({config:walletConfig,service:walletService}));
   app.use(notFound);
   app.use(errorHandler);

@@ -10,5 +10,6 @@ export { MarketingSettings, PushSubscriber, Campaign, Delivery };
 export { LoyaltyProgram, LoyaltyCard, LoyaltyEvent };
 export { User, RefreshSession, LoyaltySettings, AdminAudit };
 import { WalletBinding } from "./wallet.model.js";
-export { WalletBinding };
-export const models = [WalletBinding, User, RefreshSession, LoyaltySettings, AdminAudit, LoyaltyProgram, LoyaltyCard, LoyaltyEvent, MarketingSettings, PushSubscriber, Campaign, Delivery];
+import { AppleRegistration, WalletCounter, WalletDownload } from "./apple-wallet.model.js";
+export { WalletBinding, AppleRegistration, WalletCounter, WalletDownload };
+export const models = [AppleRegistration, WalletCounter, WalletDownload, WalletBinding, User, RefreshSession, LoyaltySettings, AdminAudit, LoyaltyProgram, LoyaltyCard, LoyaltyEvent, MarketingSettings, PushSubscriber, Campaign, Delivery];

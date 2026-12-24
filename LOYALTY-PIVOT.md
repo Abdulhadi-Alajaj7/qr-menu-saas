@@ -10,5 +10,11 @@ See README.md for setup, verification, and remaining scope.
 
 Phase 4 adds consent-based browser push, campaign history/scheduling and automatic
 rules, merchant coordinates, Google Wallet issuer integration behind an explicit
-server flag, and merchant password-lock UX. Apple Wallet signing and update
-services are still pending. See the Phase 4 README section for activation.
+server flag, and merchant password-lock UX. At Phase 4 Apple Wallet signing/update services were pending. See the Phase 4 README section for activation.
+
+Phase 5 implements signed Apple passes, short-lived native download links,
+PassKit device registration/list/retrieval/unregistration, isolated APNs
+refresh queue, configurable Apple proximity text and truthful Wallet
+connection statistics. Production Apple/Google account setup and physical
+device verification remain prerequisites; the existing browser card works
+without wallet credentials. See README for setup and device checklist.

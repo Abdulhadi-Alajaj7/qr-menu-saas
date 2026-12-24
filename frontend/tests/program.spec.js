@@ -152,3 +152,29 @@ test('customer must explicitly opt in, can opt out and see pending Google pass',
  await page.getByRole('button',{name:m.optOut,exact:true}).click();await expect(page.getByRole('button',{name:m.optIn,exact:true})).toBeVisible();expect(consent).toBe(false);
  await page.getByRole('button',{name:m.saveWallet,exact:true}).click();await expect(page.getByText(m.walletPreparing,{exact:true})).toBeVisible();
 });
+
+test('Apple Wallet button hands off through a short-lived same-origin pass URL, not the secret',async({page})=>{
+ const {marketingCopy}=await import('../src/marketing/copy.js'),m=marketingCopy.en;
+ const mock=await fixture(page,'public');let requested;
+ await page.route('**/api/v1/marketing/public/**',r=>r.fulfill({json:{configured:false,subscribed:false,googleWalletConfigured:false,appleWalletConfigured:true}}));
+ const ticket='A'.repeat(43),path='/api/v1/wallet/apple/download/'+ticket;
+ await page.route('**/api/v1/wallet/public/**',r=>{requested=r.request().postDataJSON();return r.fulfill({json:{url:path,expiresIn:120}});});
+ await page.route('**'+path,r=>r.fulfill({status:200,headers:{'Content-Type':'application/vnd.apple.pkpass','Content-Disposition':'attachment; filename="vefa.pkpass"'},body:'test fixture, not a real pass'}));
+ await page.goto('/card/'+slug);await page.getByRole('button',{name:c.join,exact:true}).click();
+ await expect(page.getByRole('button',{name:m.appleSave,exact:true})).toBeVisible();await expect(page.getByRole('button',{name:m.saveWallet,exact:true})).toHaveCount(0);
+ const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:m.appleSave,exact:true}).click();
+ expect((await downloaded).suggestedFilename()).toBe('vefa.pkpass');expect(requested.secret).toBe(mock.secret);expect(requested.locale).toBe('en');
+ expect(path).not.toContain(mock.secret);
+});
+test('merchant Wallet tab displays actual preparation and registration counts with RTL mobile layout',async({page})=>{
+ const {marketingCopy}=await import('../src/marketing/copy.js'),m=marketingCopy.en;
+ await fixture(page);
+ const settings={revision:1,timezone:'Europe/Istanbul',location:{latitude:39.1,longitude:32.5,label:'Cafe',nearbyText:'Your coffee is nearby'},rules:['ready','one_left','inactive'].map(kind=>({kind,enabled:false,title:kind,body:'Come visit',days:10}))};
+ await page.route(/\/api\/v1\/marketing\/owner(?:\/.*)?$/,r=>r.fulfill({json:{settings,programEnabled:true,pushConfigured:false,subscribers:4,campaigns:[],automatic:{},wallet:{apple:'configured',google:'configured'},walletStats:{apple:{ready:7,pending:2,devices:5,pendingDevices:1},google:{ready:8,pending:3}}}}));
+ await page.goto('/dashboard/marketing');await page.getByRole('button',{name:m.wallet,exact:true}).click();
+ await expect(page.getByRole('heading',{name:m.walletPanel})).toBeVisible();
+ const apple=page.locator('.vm-wallet-provider').filter({has:page.getByRole('heading',{name:m.apple,exact:true})});await expect(apple.getByText('7',{exact:true})).toBeVisible();await expect(apple.getByText('5',{exact:true})).toBeVisible();
+ await expect(page.getByText(m.locationSet,{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:m.rules,exact:true}).click();await expect(page.getByLabel(m.nearbyText,{exact:false})).toHaveValue('Your coffee is nearby');
+ await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');await page.getByRole('button',{name:marketingCopy.ar.wallet,exact:true}).click();await expect(page.getByRole('heading',{name:marketingCopy.ar.walletPanel})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});

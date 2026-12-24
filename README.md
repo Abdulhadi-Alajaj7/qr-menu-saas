@@ -96,11 +96,108 @@ and notification text; the customer's device permissions must allow it.
 
 See [Google Wallet loyalty cards](https://developers.google.com/wallet/retail/loyalty-cards)
 and [proximity notifications](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/trigger-push-notifications).
-The Apple Wallet unsigned field/location mapping is prepared, but Apple pass
-signing, certificates, registration/update web service and APNs are **not
-implemented/activated**. No Apple save button is presented.
-See [Apple Wallet passes](https://developer.apple.com/documentation/walletpasses).
-
+Apple Wallet now has a separate signed-pass implementation (Phase 5 below).
 Live sending and Google pass issuance require actual credentials and supported
 devices; automated tests use a non-delivering provider fixture. CI uses
 isolated disposable MongoDB databases, not the merchant's production database.
+
+
+## Phase 5 — Apple Wallet and proximity
+
+The merchant's **Marketing → Digital wallets** tab reports provider
+configuration, signed Apple passes issued, prepared Google objects, pending
+synchronization and actual Apple registration counts. Issuance is not proof
+of installation. **Automatic messages** also includes an optional nearby
+message for Apple Wallet and the shop coordinates. Google controls its own
+proximity text, timing and distance. The platform never tracks customer GPS.
+
+### Configure Apple Wallet
+
+Apple requires a real [Pass Type ID certificate](https://developer.apple.com/help/account/capabilities/create-wallet-identifiers-and-certificates)
+from your Apple Developer account. Apple Developer Program membership is
+normally paid annually; no membership or certificate was provisioned by
+this implementation. The existing browser loyalty card remains usable
+without either wallet provider.
+
+1. In Apple's developer portal, register a Pass Type ID belonging to your
+   issuer account, generate a signing certificate using a CSR and obtain
+   the matching private key and Apple WWDR intermediate certificate.
+2. Export the certificate, key and intermediate as PEM files outside this
+   repository. Apple certificate downloads in DER/ .cer format can be
+   converted with `openssl x509 -inform DER -in certificate.cer -out certificate.pem`.
+   Use the WWDR intermediate that issued your Pass Type ID certificate.
+3. Generate the stable per-pass authorization secret once, locally:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+   Back it up securely; changing it invalidates existing pass update tokens.
+4. Configure the server (do not commit actual secrets):
+
+```dotenv
+APPLE_WALLET_ENABLED=true
+APPLE_WALLET_PASS_TYPE_ID=pass.com.your-domain.vefa
+APPLE_WALLET_TEAM_ID=YOURTEAMID
+APPLE_WALLET_AUTH_SECRET=<generated secret>
+WALLET_PUBLIC_ORIGIN=https://your-public-site.example
+APPLE_WALLET_CERT_FILE=/secure/path/pass-cert.pem
+APPLE_WALLET_KEY_FILE=/secure/path/pass-key.pem
+APPLE_WALLET_WWDR_FILE=/secure/path/apple-wwdr.pem
+# APPLE_WALLET_KEY_PASSPHRASE=... (only for encrypted keys)
+```
+
+The host's secret store may instead supply `APPLE_WALLET_CERT_PEM`,
+`APPLE_WALLET_KEY_PEM`, `APPLE_WALLET_WWDR_PEM`. The HTTPS public origin
+**must** forward `/api/v1/wallet/*` to the backend, including the native
+PassKit endpoints; the backend needs outbound HTTPS/HTTP2 to
+`api.push.apple.com`. Do not disable TLS or use APNs sandbox for passes.
+Restart the backend. Both wallet providers are independently optional.
+
+### Flow and privacy
+
+- The customer requests their pass using the existing private card secret.
+  The browser receives only a short-lived, hashed-download-ticket link
+  (two minutes, at most three GETs, HEAD does not consume a use). This is a
+  native server-issued `.pkpass`, not a fake web image or a blob download.
+- The signed pass contains the card's QR, manual code, current stamps,
+  snapshot reward, localized fields, brand color and configurable nearby
+  text. The secret used for browser card recovery is never in the pass.
+- Wallet uses the per-pass authentication token to register, retrieve and
+  unregister the card via the Apple Web Service. Device identifiers are
+  hashed; push tokens are private. Update tags are global, transactional
+  monotonically increasing values. Cashier/branding/location mutations
+  mark both provider bindings dirty in the existing business transaction.
+- A durable Apple worker publishes updates and sends empty APNs refresh
+  signals with the Pass Type certificate. Retries back off; unregistered
+  or invalid devices are removed. A separate Google worker syncs provider
+  objects. Expiry, suspension or disabled programs remove location
+  relevance and mark passes inactive/voided. The cashier API is the
+  authoritative check for stamps and rewards, even if a device is offline
+  or a provider update is delayed.
+- Apple may surface a nearby pass on the Lock Screen. Google requires
+  supported device settings and precise/always-on location permission for
+  Google Wallet. Neither platform promises notification timing. Apple
+  pass refresh signals are not arbitrary marketing notifications; manual
+  and automatic merchant campaigns still use permission-based Web Push.
+
+### Activation verification checklist (physical devices, not simulated)
+
+- Confirm first pass downloads from the public HTTPS domain in iPhone
+  Safari, verifies with Apple and appears in Wallet. Check registration count.
+- Scan the same card, add a stamp, wait for refresh, reach the reward, redeem;
+  compare the pass with the cashier and browser. Verify the manual code.
+- Walk near the configured shop with location/notification access enabled.
+  Check a saved Google Wallet pass on Android as well.
+- Disable automatic updates/delete the pass and verify registration and
+  update behavior; test an expired merchant and renewal.
+- Use an explicitly consenting test device for browser push. Do not use
+  real customer data until these checks and merchant consent are complete.
+
+Automated tests verify actual ZIP package and detached CMS signatures with
+an ephemeral **test** certificate chain (not trusted by Apple), native
+endpoint permissions, isolated MongoDB updates, APNs request structure with
+a fake transport, and frontend download handoff. No production Apple/Google
+credentials, live pushes, or phone acceptance are claimed by CI.
+
+Official references:
+[Build a pass](https://developer.apple.com/documentation/walletpasses/building-a-pass),
+[Update passes](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes),
+[Apple location relevance](https://developer.apple.com/documentation/walletpasses/pass/locations-data.dictionary),
+[Google nearby notifications](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/trigger-push-notifications).

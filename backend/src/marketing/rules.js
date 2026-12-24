@@ -12,9 +12,9 @@ export const defaultMarketing=locale=>({revision:0,timezone:'Europe/Istanbul',lo
 function days(v){if(!Number.isInteger(v)||v<1||v>90)throw invalid('Days must be 1–90');return v;}
 function message(v){return {title:text(v.title,80),body:text(v.body,220)};}
 export function locationInput(v){
- if(v===null)return null;fields(v,['latitude','longitude','label']);
+ if(v===null)return null;fields(v,['latitude','longitude','label','nearbyText']);
  if(typeof v.latitude!=='number'||typeof v.longitude!=='number'||!Number.isFinite(v.latitude)||!Number.isFinite(v.longitude)||Math.abs(v.latitude)>90||Math.abs(v.longitude)>180)throw invalid('Invalid merchant coordinates');
- return {latitude:v.latitude,longitude:v.longitude,label:text(v.label,100)};
+ return {latitude:v.latitude,longitude:v.longitude,label:text(v.label,100),...(v.nearbyText!==undefined&&v.nearbyText!==''?{nearbyText:text(v.nearbyText,160)}:{})};
 }
 export function marketingInput(body){
  fields(body,['revision','timezone','location','rules']);
@@ -62,4 +62,4 @@ export function withinHours(timezone,now=new Date()){
  const hour=Number(new Intl.DateTimeFormat('en',{timeZone:timezone,hour:'2-digit',hourCycle:'h23'}).format(now));
  return hour>=9&&hour<21;
 }
-export function settingsDto(doc){return {revision:doc.revision??0,timezone:doc.timezone,location:doc.location?{latitude:doc.location.latitude,longitude:doc.location.longitude,label:doc.location.label}:null,rules:doc.rules.map(({kind,enabled,title,body,days})=>({kind,enabled,title,body,days}))};}
+export function settingsDto(doc){return {revision:doc.revision??0,timezone:doc.timezone,location:doc.location?{latitude:doc.location.latitude,longitude:doc.location.longitude,label:doc.location.label,...(doc.location.nearbyText?{nearbyText:doc.location.nearbyText}:{})}:null,rules:doc.rules.map(({kind,enabled,title,body,days})=>({kind,enabled,title,body,days}))};}

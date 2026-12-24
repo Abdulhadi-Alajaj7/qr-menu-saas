@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import {User,LoyaltyProgram,LoyaltyCard,MarketingSettings,PushSubscriber,Campaign,Delivery,WalletBinding} from '../models/index.js';
+import {User,LoyaltyProgram,LoyaltyCard,MarketingSettings,PushSubscriber,Campaign,Delivery,WalletBinding,AppleRegistration} from '../models/index.js';
 import {gate,currentOwner} from '../program/service.js';
 import {isSlug,isSecret,isId,digest,fields,unavailable,notFound} from '../program/rules.js';
 import {ApiError} from '../utils/api-error.js';
@@ -24,13 +24,14 @@ export function createMarketingService(config={enabled:false,publicKey:''}){
  return {
   async overview(auth){
    const {ownerId,owner}=await gate(auth,null,{ownerOnly:true});
-   const [settings,program,subscribers,campaigns,automatic]=await Promise.all([
+   const [settings,program,subscribers,campaigns,automatic,walletRows,appleDevices,applePending]=await Promise.all([
     MarketingSettings.findOne({ownerId}).lean(),LoyaltyProgram.findOne({ownerId}).lean(),PushSubscriber.countDocuments(scope(ownerId)),Campaign.find({ownerId}).sort({createdAt:-1}).limit(30).lean(),
-    Delivery.aggregate([{$match:{ownerId,source:'automatic'}},{$group:{_id:'$status',count:{$sum:1}}}])
+    Delivery.aggregate([{$match:{ownerId,source:'automatic'}},{$group:{_id:'$status',count:{$sum:1}}}]),
+    WalletBinding.aggregate([{$match:{ownerId}},{$group:{_id:'$provider',ready:{$sum:{$cond:['$ready',1,0]}},pending:{$sum:{$cond:['$dirty',1,0]}}}}]),AppleRegistration.countDocuments({ownerId}),AppleRegistration.countDocuments({ownerId,pending:true})
    ]);
    const groups=await Delivery.aggregate([{$match:{ownerId,campaignId:{$in:campaigns.map(c=>c._id)}}},{$group:{_id:{campaign:'$campaignId',status:'$status'},count:{$sum:1}}}]);
    const counts={};for(const g of groups){const id=String(g._id.campaign);(counts[id]??={})[g._id.status]=g.count;}
-   return {settings:settingsDto(settings??defaultMarketing(owner.loyalty.locale)),programEnabled:Boolean(program?.enabled),pushConfigured:config.enabled,subscribers,campaigns:campaigns.map(c=>campaignDto(c,counts[String(c._id)])),automatic:Object.fromEntries(automatic.map(g=>[g._id,g.count])),wallet:{apple:'setup_required',google:config.googleEnabled?'configured':'setup_required'}};
+   return {settings:settingsDto(settings??defaultMarketing(owner.loyalty.locale)),programEnabled:Boolean(program?.enabled),pushConfigured:config.enabled,subscribers,campaigns:campaigns.map(c=>campaignDto(c,counts[String(c._id)])),automatic:Object.fromEntries(automatic.map(g=>[g._id,g.count])),wallet:{apple:config.appleEnabled?'configured':'setup_required',google:config.googleEnabled?'configured':'setup_required'},walletStats:{apple:{ready:0,pending:0,...walletRows.find(x=>x._id==='apple'),devices:appleDevices,pendingDevices:applePending},google:{ready:0,pending:0,...walletRows.find(x=>x._id==='google')}}};
   },
   async saveSettings(auth,body){
    const {revision,...data}=marketingInput(body);
@@ -66,7 +67,7 @@ export function createMarketingService(config={enabled:false,publicKey:''}){
    fields(body,['secret','endpoint']);const {card,program}=await cardIdentity(slug,body.secret);
    const endpointHash=body.endpoint?endpointInput(body.endpoint).endpointHash:null;
    const subscribed=endpointHash?Boolean(await PushSubscriber.exists({cardId:card._id,ownerId:program.ownerId,endpointHash,active:true})):false;
-   return {configured:config.enabled,publicKey:config.publicKey,googleWalletConfigured:Boolean(config.googleEnabled),subscribed};
+   return {configured:config.enabled,publicKey:config.publicKey,googleWalletConfigured:Boolean(config.googleEnabled),appleWalletConfigured:Boolean(config.appleEnabled),subscribed};
   },
   async subscribe(slug,body){
    if(!config.enabled)throw disabled();

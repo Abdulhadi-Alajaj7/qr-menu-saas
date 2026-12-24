@@ -4,7 +4,7 @@ const ref=(model)=>({type:Schema.Types.ObjectId,ref:model,required:true});
 const ruleSchema=new Schema({kind:{type:String,enum:['ready','one_left','inactive'],required:true},enabled:{type:Boolean,required:true},title:{type:String,required:true,maxlength:80},body:{type:String,required:true,maxlength:220},days:{type:Number,min:1,max:90,default:10}},{_id:false});
 const settingsSchema=new Schema({
  ownerId:{...ref('User'),immutable:true},revision:{type:Number,default:0},timezone:{type:String,default:'Europe/Istanbul'},
- location:{type:new Schema({latitude:Number,longitude:Number,label:{type:String,maxlength:100}},{_id:false}),default:null},
+ location:{type:new Schema({latitude:Number,longitude:Number,label:{type:String,maxlength:100},nearbyText:{type:String,maxlength:160}},{_id:false}),default:null},
  rules:{type:[ruleSchema],default:[]},autoCursor:{type:Schema.Types.ObjectId,default:null}
 },{timestamps:true,collection:'loyalty_marketing_settings'});
 settingsSchema.index({ownerId:1},{unique:true});settingsSchema.index({'rules.enabled':1});

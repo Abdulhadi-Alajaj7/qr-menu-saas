@@ -10,7 +10,7 @@ const LEASE=90000;
 export function createWalletService(config={enabled:false},{provider=config.enabled?createGoogleWallet(config):null}={}){
  async function sync(id){
   const now=new Date(),leaseToken=randomUUID();
-  const binding=await WalletBinding.findOneAndUpdate({...(id?{_id:id}:{}),dirty:true,nextAttemptAt:{$lte:now},$or:[{leaseUntil:null},{leaseUntil:{$lte:now}}]},{$set:{leaseToken,leaseUntil:new Date(+now+LEASE)}},{sort:{nextAttemptAt:1},returnDocument:'after'}).lean();
+  const binding=await WalletBinding.findOneAndUpdate({...(id?{_id:id}:{}),provider:'google',dirty:true,nextAttemptAt:{$lte:now},$or:[{leaseUntil:null},{leaseUntil:{$lte:now}}]},{$set:{leaseToken,leaseUntil:new Date(+now+LEASE)}},{sort:{nextAttemptAt:1},returnDocument:'after'}).lean();
   if(!binding)return false;
   const lease={_id:binding._id,leaseToken};
   try{
@@ -35,11 +35,11 @@ export function createWalletService(config={enabled:false},{provider=config.enab
  async function reconcile(){
   // An expiry/renewal/suspension may occur without a card write.
   // Reconcile provider state independently, in batches of merchant IDs.
-  const owners=await WalletBinding.distinct('ownerId',{ready:true,dirty:false});
+  const owners=await WalletBinding.distinct('ownerId',{provider:'google',ready:true,dirty:false});
   for(const ownerId of owners){
    const [owner,program]=await Promise.all([User.findById(ownerId).lean(),LoyaltyProgram.findOne({ownerId}).lean()]);
    const active=Boolean(program?.enabled&&currentOwner(owner));
-   await WalletBinding.updateMany({ownerId,dirty:false,syncedActive:{$ne:active}},{$inc:{version:1},$set:{dirty:true,nextAttemptAt:new Date()}});
+   await WalletBinding.updateMany({ownerId,provider:'google',dirty:false,syncedActive:{$ne:active}},{$inc:{version:1},$set:{dirty:true,nextAttemptAt:new Date()}});
   }
  }
  return {
