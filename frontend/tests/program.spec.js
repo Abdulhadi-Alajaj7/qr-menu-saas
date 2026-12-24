@@ -213,5 +213,7 @@ test('owner analytics filters exact days, shows repeat visits and CSV, fits mobi
  await fixture(page);await page.goto('/dashboard/analytics');await expect(page.getByRole('heading',{name:'Analytics'})).toBeVisible();await expect(page.getByRole('heading',{name:'Daily activity'})).toBeVisible();
  await page.getByRole('button',{name:'7 day',exact:true}).click();await page.getByRole('button',{name:'Daily breakdown'}).click();await expect(page.locator('tbody tr')).toHaveCount(7);
  await expect(page.getByText('33.3%',{exact:true})).toBeVisible();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download CSV'}).click();expect((await promise).suggestedFilename()).toMatch(/^vefa-analytics-.*\.csv$/);
- await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');await expect(page.locator('html')).toHaveAttribute('dir','rtl');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+ await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'90 day',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(90);
+ await expect.poll(()=>page.locator('.vp-chart-track').evaluateAll(tracks=>tracks.every((el,i)=>i===0||el.getBoundingClientRect().left>=tracks[i-1].getBoundingClientRect().right-1))).toBe(true);
+ await page.locator('select').first().selectOption('ar');await expect(page.locator('html')).toHaveAttribute('dir','rtl');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });
