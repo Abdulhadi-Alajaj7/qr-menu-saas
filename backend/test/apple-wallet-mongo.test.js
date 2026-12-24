@@ -80,6 +80,13 @@ test('isolated MongoDB: Apple pass issuance, private downloads, authenticated re
   const op=P+'/cashier/cards/'+a.card.id+'/operate';await ok(op,'POST',{kind:'stamp',revision:0,requestId:randomUUID()},owner);
   await worker.publish();const after=await ok(list(dev1)+'?passesUpdatedSince='+initial.lastUpdated);assert.ok(Number(after.lastUpdated)>Number(initial.lastUpdated));
   const newPass=await req(get(a.card.id),'GET',null,null,authA);assert.equal(newPass.data.storeCard.primaryFields[0].value,'1 / 2');
+  // This device has already read a newer version of its first pass. Adding
+  // an older pass from a different shop must still produce a newer cursor.
+  assert.equal((await req(reg(dev1,b.card.id),'POST',{pushToken:t1},null,authB)).status,201);
+  const newlyRegistered=await ok(list(dev1)+'?passesUpdatedSince='+after.lastUpdated);
+  assert.deepEqual(newlyRegistered.serialNumbers,[b.card.id]);assert.ok(Number(newlyRegistered.lastUpdated)>Number(after.lastUpdated));
+  assert.equal((await req(reg(dev1,b.card.id),'DELETE',null,null,authB)).status,200);
+
   // A failed APNs refresh remains durable and can be retried.
   reply={status:503,reason:'ServiceUnavailable'};await worker.sendNext();const retry=await AppleRegistration.findOne({deviceHash:{$exists:true},ownerId:m1.merchant.id}).lean();assert.equal(retry.pending,true);assert.equal(retry.attempts,1);
   now=new Date(+now+20000);reply={status:200,reason:''};await worker.sendNext();assert.equal((await AppleRegistration.findById(retry._id).lean()).pending,false);

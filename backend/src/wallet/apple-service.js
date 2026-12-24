@@ -21,6 +21,11 @@ function cursor(v){
  if(typeof v!=='string'||!/^\d{1,16}$/.test(v)||!Number.isSafeInteger(Number(v)))throw invalid('Invalid update tag');
  return Number(v);
 }
+async function nextTag(session){
+ const counter=await WalletCounter.findOneAndUpdate({_id:'apple-updates'},{$inc:{value:1}},{upsert:true,returnDocument:'after',session,setDefaultsOnInsert:false}).lean();
+ if(!Number.isSafeInteger(counter.value))throw Error('Apple update sequence exhausted');
+ return counter.value;
+}
 const localeValue=v=>{if(v!==undefined&&!['en','ar','tr'].includes(v))throw invalid('Invalid language');return v;};
 export function createAppleService(config={enabled:false},{sign=config.enabled?createAppleSigner(config):null,clock=()=>new Date()}={}){
  function ensure(){if(!config.enabled)throw disabled();}
@@ -82,10 +87,14 @@ export function createAppleService(config={enabled:false},{sign=config.enabled?c
     const b=await authorize(type,serial,header,session);
     // Serialize registration with publishing so a subscriber can't miss the
     // pass version published concurrently with their registration.
-    await WalletBinding.updateOne({_id:b._id},{$inc:{registrationFence:1}},{session,timestamps:false});
     const old=await AppleRegistration.findOne({bindingId:b._id,deviceHash:hash}).select('+pushToken').session(session).lean();
     if(old&&old.pushToken===token)return false;
-    await AppleRegistration.updateOne({bindingId:b._id,deviceHash:hash},{$set:{pushToken:token,pending:true,pendingTag:b.updateTag??0,nextAttemptAt:clock(),attempts:0,leaseToken:null,leaseUntil:null},$setOnInsert:{ownerId:b.ownerId,bindingId:b._id,deviceHash:hash}},{upsert:true,session,runValidators:true});
+    // A device may already hold a higher cursor for unrelated passes. Give a
+    // newly registered pass a fresh global tag so even an older downloaded
+    // copy is eligible for refresh, without changing serial/authentication.
+    const tag=await nextTag(session);
+    await WalletBinding.updateOne({_id:b._id},{$inc:{registrationFence:1},$set:{updateTag:tag}},{session,timestamps:false});
+    await AppleRegistration.updateOne({bindingId:b._id,deviceHash:hash},{$set:{pushToken:token,pending:true,pendingTag:tag,nextAttemptAt:clock(),attempts:0,leaseToken:null,leaseUntil:null},$setOnInsert:{ownerId:b.ownerId,bindingId:b._id,deviceHash:hash}},{upsert:true,session,runValidators:true});
     return !old;
    });
   },
@@ -102,12 +111,12 @@ export function createAppleService(config={enabled:false},{sign=config.enabled?c
    // The protocol uses the opaque device identifier, NOT pass auth, for this
    // endpoint. Only that device's registered serials are returned. A global
    // transactional sequence avoids equal-timestamp missed updates.
-   const rows=await AppleRegistration.aggregate([
+   const rows=await mongoose.connection.transaction(session=>AppleRegistration.aggregate([
     {$match:{deviceHash:hash}},
     {$lookup:{from:WalletBinding.collection.name,localField:'bindingId',foreignField:'_id',as:'binding'}},
     {$unwind:'$binding'},{$match:{'binding.provider':'apple','binding.ready':true,'binding.updateTag':{$gt:since}}},
     {$sort:{'binding.updateTag':1}},{$project:{_id:0,serial:'$binding.cardId',tag:'$binding.updateTag'}}
-   ]).readConcern('majority');
+   ]).session(session),{readConcern:{level:'snapshot'}});
    if(!rows.length)return null;
    return {serialNumbers:rows.map(r=>String(r.serial)),lastUpdated:String(rows.at(-1).tag)};
   },
@@ -126,11 +135,10 @@ export function createAppleWorker({config,send=config.enabled?createApplePushSen
    if(!b)return false;
    const owner=await User.findById(b.ownerId).session(session).lean(),program=await LoyaltyProgram.findOne({_id:b.programId,ownerId:b.ownerId}).session(session).lean();
    const active=Boolean(program?.enabled&&currentOwner(owner));
-   const counter=await WalletCounter.findOneAndUpdate({_id:'apple-updates'},{$inc:{value:1}},{upsert:true,returnDocument:'after',session,setDefaultsOnInsert:false}).lean();
-   if(!Number.isSafeInteger(counter.value))throw Error('Apple update sequence exhausted');
-   const changed=await WalletBinding.updateOne({_id:b._id,version:b.version},{$set:{updateTag:counter.value,syncedVersion:b.version,syncedActive:active,dirty:false,attempts:0}},{session});
+   const tag=await nextTag(session);
+   const changed=await WalletBinding.updateOne({_id:b._id,version:b.version},{$set:{updateTag:tag,syncedVersion:b.version,syncedActive:active,dirty:false,attempts:0}},{session});
    if(!changed.modifiedCount)throw Error('Concurrent pass update');
-   await AppleRegistration.updateMany({bindingId:b._id},{$set:{pending:true,pendingTag:counter.value,nextAttemptAt:clock(),attempts:0}},{session});
+   await AppleRegistration.updateMany({bindingId:b._id},{$set:{pending:true,pendingTag:tag,nextAttemptAt:clock(),attempts:0}},{session});
    return true;
   });
  }
