@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from '../utils/password.js';
 import { ApiError } from '../utils/api-error.js';
 import { invalid } from './rules.js';
 import { merchantDto } from './admin.service.js';
+import { reminderOverview, saveReminders, reminderLog, reminderCandidates } from './reminder-settings.js';
 
 const noCache=(_req,res,next)=>{res.set('Cache-Control','no-store');next();};
 const limit=()=>rateLimit({windowMs:60000,limit:120,standardHeaders:'draft-7',legacyHeaders:false});
@@ -18,7 +19,7 @@ const find=async id=>{
  if(!u)throw missing();
  return u;
 };
-export function createLoyaltyRoutes({authService,adminService}) {
+export function createLoyaltyRoutes({authService,adminService,reminderConfig}) {
   const router=Router();
   router.use(noCache,limit());
   router.get('/settings',async (_req,res)=>res.json(await adminService.publicSettings()));
@@ -46,6 +47,10 @@ export function createLoyaltyRoutes({authService,adminService}) {
   });
   router.use('/admin',requireAuth(authService),requireRoles('super_admin'));
   const actor=req=>req.auth.user.id;
+  router.get('/admin/reminder-settings',async(_req,res)=>res.json(await reminderOverview(reminderConfig)));
+  router.put('/admin/reminder-settings',requireJson,async(req,res)=>res.json(await saveReminders(actor(req),req.body,reminderConfig)));
+  router.get('/admin/reminder-candidates',async(req,res)=>res.json(await reminderCandidates(req.query)));
+  router.get('/admin/reminder-log',async(req,res)=>res.json(await reminderLog(req.query)));
   router.get('/admin/overview',async(_req,res)=>res.json(await adminService.overview()));
   router.get('/admin/settings',async(_req,res)=>res.json(await adminService.settings()));
   router.put('/admin/settings',requireJson,async(req,res)=>res.json(await adminService.saveSettings(actor(req),req.body)));

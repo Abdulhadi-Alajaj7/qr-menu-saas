@@ -1,4 +1,5 @@
 import express from 'express';
+import { createReminderWebhook } from './loyalty/reminder-webhook.js';
 import helmet from 'helmet';
 import { createHealthRoutes } from './routes/health.routes.js';
 import { createAuthRoutes } from './routes/auth.routes.js';
@@ -11,7 +12,7 @@ import { createWalletRoutes } from './wallet/routes.js';
 import { createMarketingRoutes } from './marketing/routes.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ config, checkDatabase, authService, adminService, programService, marketingConfig, marketingService, walletConfig, walletService, appleWalletConfig, appleWalletService } = {}) {
+export function createApp({ config, checkDatabase, authService, adminService, programService, marketingConfig, marketingService, walletConfig, walletService, appleWalletConfig, appleWalletService, reminderConfig } = {}) {
   if (!config) throw new Error('App configuration is required');
   const service=authService??createAuthService({secret:config.jwtAccessSecret});
   const admin=adminService??createAdminService();
@@ -19,10 +20,11 @@ export function createApp({ config, checkDatabase, authService, adminService, pr
   app.disable('x-powered-by');
   app.set('trust proxy',config.trustProxyHops||false);
   app.use(helmet());
+  app.use('/api/v1/loyalty/whatsapp/webhook', createReminderWebhook(reminderConfig));
   app.use(express.json({limit:'100kb'}));
   app.use('/api/v1/health',createHealthRoutes(checkDatabase));
   app.use('/api/v1/auth',createAuthRoutes({service,production:config.nodeEnv==='production'}));
-  app.use('/api/v1/loyalty',createLoyaltyRoutes({authService:service,adminService:admin}));
+  app.use('/api/v1/loyalty',createLoyaltyRoutes({authService:service,adminService:admin,reminderConfig}));
   app.use('/api/v1/program',createProgramRoutes({authService:service,programService}));
   app.use('/api/v1/marketing',createMarketingRoutes({authService:service,config:marketingConfig,marketingService}));
   app.use('/api/v1/wallet',createAppleRoutes({config:appleWalletConfig,service:appleWalletService}));

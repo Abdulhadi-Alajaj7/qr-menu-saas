@@ -13,6 +13,10 @@ async function mock(page,user){
 }
 async function adminMock(page){
  await mock(page,admin);let merchant=structuredClone(initial),settings=structuredClone(original),created,updated,mutation;
+ let reminderSettings={revision:0,enabled:false,leadDays:2,expiredDays:30,kinds:{expiring:true,expired:true},templates:{expiring:{ar:'',tr:'',en:''},expired:{ar:'',tr:'',en:''}},manual:{expiring:{ar:'{name}',tr:'{name}',en:'Hello {name}, {business} expires {expiry}'},expired:{ar:'{name}',tr:'{name}',en:'Hello {name}, expired {expiry}'}}};
+ await page.route('**/api/v1/loyalty/admin/reminder-settings',r=>{if(r.request().method()==='PUT'){reminderSettings={...r.request().postDataJSON(),revision:reminderSettings.revision+1};}return r.fulfill({json:{settings:reminderSettings,provider:{configured:false,webhookConfigured:false},counts:{delivered:1,unknown:1},pending:{expiring:1,expired:0},effective:false}});});
+ await page.route('**/api/v1/loyalty/admin/reminder-candidates**',r=>r.fulfill({json:{merchants:[merchant],pagination:{page:1,total:1,totalPages:1}}}));
+ await page.route('**/api/v1/loyalty/admin/reminder-log**',r=>r.fulfill({json:{items:[{id:'1234567890abcdef12345601',ownerId:id,name:merchant.name,businessName:merchant.businessName,kind:'expiring',locale:'en',template:'expiry_notice',state:'delivered',periodEnd:initial.periodEnd,statusAt:initial.periodStart}],pagination:{page:1,total:1,totalPages:1}}}));
  await page.route('**/api/v1/loyalty/admin/overview',r=>r.fulfill({json:{total:1,trial:1,active:0,expired:0,suspended:0,due:1,optedIn:1,recent:[merchant],payments:[],remindersEnabled:false}}));
  await page.route('**/api/v1/loyalty/admin/settings',r=>{if(r.request().method()==='PUT'){updated=r.request().postDataJSON();settings={...updated,revision:settings.revision+1};}return r.fulfill({json:settings});});
  await page.route('**/api/v1/loyalty/admin/merchants**',r=>{
@@ -88,4 +92,21 @@ test('expired merchant sees renewal instead of former menu dashboard',async({pag
  await mock(page,{id,name:initial.name,email:'merchant@example.invalid',role:'owner',status:'active',merchant:true,phone:ownerPhone});await page.route('**/api/v1/loyalty/me',r=>r.fulfill({json:{merchant:{...initial,status:'expired'}}}));await page.goto('/dashboard');
  await expect(page.getByText(publicC.expiredNote)).toBeVisible();await expect(page.getByRole('link',{name:publicC.renew})).toHaveAttribute('href',new RegExp('^https://wa.me/'+phone));
  await page.goto('/m/legacy');await expect(page.getByRole('heading',{name:'This page was not found'})).toBeVisible();
+});
+
+test('reminder editor saves timing and localized manual text, displays actual log and blocks enable without Meta',async({page})=>{
+ await adminMock(page);await page.goto('/admin/reminders');
+ await expect(page.getByLabel('Run automatic reminders')).toBeDisabled();
+ await page.getByLabel('Days before expiration').fill('5');
+ await page.getByRole('button',{name:'English',exact:true}).click();
+ await page.getByRole('textbox',{name:'Manual WhatsApp message',exact:true}).first().fill('Custom notice for {business}');
+ await page.getByRole('button',{name:'Save settings'}).click();
+ await expect(page.getByText('Reminder settings saved.')).toBeVisible();
+ await expect(page.getByRole('link',{name:c.manual})).toHaveAttribute('href',/Custom%20notice%20for%20Coffee%20shop/);
+ await page.getByRole('button',{name:'Delivery history',exact:true}).click();
+ await expect(page.getByText('expiry_notice · en')).toBeVisible();
+ await expect(page.getByRole('article').getByText('Delivered',{exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});await page.locator('select').first().selectOption('ar');
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });

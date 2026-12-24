@@ -41,7 +41,7 @@ async function main() {
     const reminders=reminderConfig(),walletConfig=googleConfig(),appleWalletConfig=appleConfig(),marketingConfig={...pushConfig(),googleEnabled:walletConfig.enabled,appleEnabled:appleWalletConfig.enabled};
     await connectDatabase(config);
     console.log('MongoDB connected');
-    server = createApp({ config,marketingConfig,walletConfig,appleWalletConfig }).listen(config.port);
+    server = createApp({ config,marketingConfig,walletConfig,appleWalletConfig,reminderConfig:reminders }).listen(config.port);
     await new Promise((resolve, reject) => {
       server.once('listening', resolve);
       server.once('error', reject);

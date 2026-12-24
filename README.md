@@ -33,7 +33,7 @@ New MongoDB collections: `loyalty_programs`, `loyalty_cards`, `loyalty_events`; 
 `cd backend && npm test` and `cd frontend && npm test` (run `npx playwright install chromium` once). Frontend tests mock API responses. Backend pure/HTTP and real MongoDB integration tests validate the existing commercial system and complete loyalty flow, tenant isolation, duplicate/stale operations, reward state, password/session changes and expiry. Real DB tests run in GitHub Actions with an isolated local replica set. Only enable `LOYALTY_MONGO_INTEGRATION=true` with the documented localhost URI, never against a production or Atlas database. Each test creates and removes only a randomly named test database.
 
 ## Remaining product scope
-Automatic WhatsApp delivery setup and delivery reconciliation, cross-device customer recovery, wallet integrations, deeper customer analytics, backups and production deployment/operational security testing. This phase implements the core browser-based stamp/reward product, not a finished production release. Review physical device camera behavior, HTTPS, and your own Atlas access before launch.
+Live WhatsApp Business onboarding, cross-device customer recovery, deeper customer analytics, backups and production deployment/operational security testing. This phase implements the core browser-based stamp/reward product, not a finished production release. Review physical device camera behavior, HTTPS, and your own Atlas access before launch.
 
 ## Phase 4 — merchant marketing and digital wallets
 
@@ -201,3 +201,43 @@ Official references:
 [Update passes](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes),
 [Apple location relevance](https://developer.apple.com/documentation/walletpasses/pass/locations-data.dictionary),
 [Google nearby notifications](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/trigger-push-notifications).
+
+### Phase 6 — subscription reminder automation (Super Admin)
+
+Open **Admin → Reminders** (`/admin/reminders`). Configure the lead time (1–14 days),
+the expiration reminder window (1–90 days), the two reminder types, and approved template
+names for Arabic (`ar`), Turkish (`tr`), and English (`en_US`). The default is
+**paused** even when credentials are present. Manual WhatsApp links remain available
+when automation is off, or for clearly failed/skipped attempts; manual messages are
+not tracked as delivered. Automatic messages are separate from customer loyalty marketing.
+
+Production setup (no credentials or live sends are required for tests):
+
+1. Create/configure a WhatsApp Business Platform sender via
+   [Meta's official guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/).
+   The sender phone number ID is separate from the editable public support phone.
+2. Set server-only variables `LOYALTY_REMINDERS_ENABLED=true`, `WHATSAPP_GRAPH_VERSION`
+   (a supported version), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`,
+   `WHATSAPP_APP_SECRET`, and a long random `WHATSAPP_WEBHOOK_VERIFY_TOKEN`.
+   Do not put them in frontend settings or GitHub.
+3. Create and get approval for utility subscription reminders (before expiry and
+   expired) in each language. Use exactly two positional body variables:
+   merchant name and UTC expiry date (YYYY-MM-DD), no extra dynamic components.
+   Record the approved names in Super Admin. The manual message text editor is
+   separate and does not modify Meta-approved templates.
+4. Deploy HTTPS and register callback `/api/v1/loyalty/whatsapp/webhook` with the
+   verification token; subscribe to the WABA's `messages` webhook. The API verifies
+   the signature on the exact raw POST body and binds statuses to the configured
+   sender, recipient and message. See [Meta Webhooks](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/).
+5. Verify credentials, approval and a test recipient with consent before activating
+   the dashboard toggle. Meta usage charges may apply; this is not a free delivery guarantee.
+   [Official pricing overview](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/).
+
+One claim per account, subscription expiry and reminder type is stored in MongoDB
+transactionally, together with the owner notice. The log survives renewals; old
+legacy claims are respected. API acceptance is distinct from sent/delivered/read.
+Out-of-order or duplicate callbacks cannot regress delivered/read states. Timeouts
+and interrupted sends are reported as uncertain; they are not automatically retried
+to avoid duplicate messages. On pause, no fresh sends are started; an already in-flight
+provider request cannot be recalled. No automated retry or inbound conversation bot
+is enabled. Manual fallback is not an automated send or proof of delivery.

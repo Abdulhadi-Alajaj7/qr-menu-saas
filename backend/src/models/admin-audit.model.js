@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const ADMIN_ACTIONS=['merchant_created','merchant_edited','merchant_suspended','merchant_reactivated','password_reset','subscription_activated','subscription_corrected','subscription_ended','settings_updated','admin_password_changed'];
+export const ADMIN_ACTIONS=['merchant_created','merchant_edited','merchant_suspended','merchant_reactivated','password_reset','subscription_activated','subscription_corrected','subscription_ended','settings_updated','admin_password_changed','reminder_settings_updated'];
 const schema=new mongoose.Schema({
  actorId:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true,immutable:true},
  targetId:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null,immutable:true},

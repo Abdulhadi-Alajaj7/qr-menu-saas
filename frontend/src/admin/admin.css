@@ -3,3 +3,18 @@
 @media(max-width:850px){.va-shell{display:block}.va-shell>.va-sidebar{display:none}.va-mobile-toggle,.va-mobile-logout{display:inline-flex!important;align-items:center;justify-content:center}.va-mobile-nav{display:grid!important;background:#17382f;padding:12px 17px;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;position:sticky;top:75px;z-index:9}.va-top-title span{display:none}.va-top-title b:before{display:none}.va-topbar{padding:12px 16px}.va-content{padding:22px 17px}.va-overview-grid{grid-template-columns:1fr}.va-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.va-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.va-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.va-metric{padding:15px 12px;gap:9px}.va-plan-grid,.va-actions-grid{grid-template-columns:1fr}.va-heading{align-items:start}.va-heading-actions{width:100%}.va-top-actions{gap:6px}.va-top-actions .language-control select{max-width:80px}.va-mobile-logout{font-size:11px;padding:8px!important}.va-top-title b{font-size:13px}.va-top-title{gap:8px}.va-content{gap:16px}.va-reminder-list article,.va-audit-list article{flex-wrap:wrap}.va-audit-time{width:100%;justify-items:start;text-align:start}.va-reminder-list article>div:first-child{flex-basis:65%}.va-recent{gap:8px}.va-recent>div small{font-size:10px}.va-recent .va-pill{font-size:10px}.va-dialog-body,.va-dialog-head{padding:17px}.va-detail-banner{flex-wrap:wrap}.va-detail-grid{grid-template-columns:1fr 1fr}.va-filters>.va-field{flex:1 1 120px;min-width:0}.va-filter-row .va-field{width:100%}}
 @media(prefers-reduced-motion:reduce){.va-shell *,.va-dialog{animation:none!important;transition:none!important}}html[data-motion=reduced] .va-shell *,html[data-motion=reduced] .va-dialog{animation:none!important;transition:none!important}
+
+.va-reminder-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.va-reminder-metrics .va-panel{display:flex;flex-direction:column;align-items:flex-start;gap:9px;margin:0;min-width:0}
+.va-reminder-metrics svg{color:var(--va-green,#26755b)}
+.va-reminder-metrics strong{font-size:clamp(1.15rem,2.3vw,1.85rem);line-height:1.25;overflow-wrap:anywhere}
+.va-reminder-metrics span{font-size:.85rem;opacity:.8}
+.va-reminder-form{display:grid;gap:16px}
+.va-reminder-form h3{margin:0;font-size:1rem}
+.va-reminder-form p{margin:0}
+.va-reminder-form>.va-btn{justify-self:start}
+.va-reminder-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.va-template-box{display:grid;align-content:start;gap:12px;border:1px solid #d9dfd7;border-radius:14px;padding:16px;min-width:0}
+.va-template-box textarea{resize:vertical;min-height:92px}
+@media(max-width:900px){.va-reminder-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.va-reminder-fields{grid-template-columns:1fr}.va-reminder-metrics .va-panel{padding:12px}}
